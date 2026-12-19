@@ -1,0 +1,45 @@
+{
+  "manifest_version": 3,
+  "name": "Bugle",
+  "version": "1.0.0",
+  "description": "Audio-first session and interval timer that keeps running after you close the popup.",
+  "minimum_chrome_version": "120",
+  "permissions": ["storage", "alarms", "offscreen", "notifications", "unlimitedStorage"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Bugle",
+    "default_popup": "control.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "commands": {
+    "toggle-pause": {
+      "suggested_key": {
+        "default": "Alt+Shift+S",
+        "mac": "Alt+Shift+S"
+      },
+      "description": "Pause or resume the timer"
+    },
+    "skip-interval": {
+      "description": "Skip to the next interval"
+    },
+    "cancel-session": {
+      "description": "Cancel the session"
+    }
+  }
+}

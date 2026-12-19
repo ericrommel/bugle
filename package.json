@@ -1,0 +1,46 @@
+{
+  "name": "bugle",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Audio-first session and interval timer Chrome extension.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "vite build --watch",
+    "build": "tsc --noEmit && node scripts/generate-icons.mjs && vite build",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "npm run build && playwright test",
+    "icons": "node scripts/generate-icons.mjs",
+    "package": "npm run build && node scripts/package-extension.mjs",
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs,css,md,json}": "prettier --write",
+    "*.{ts,tsx}": "eslint --fix"
+  },
+  "dependencies": {
+    "preact": "^10.26.9"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.30.1",
+    "@types/chrome": "^0.0.326",
+    "@types/node": "^26.6.12",
+    "eslint": "^9.30.1",
+    "eslint-config-prettier": "^10.1.5",
+    "husky": "^9.1.7",
+    "lint-staged": "^16.1.2",
+    "playwright": "^1.53.2",
+    "prettier": "^3.6.2",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.35.1",
+    "vite": "^6.3.5",
+    "vitest": "^3.2.4"
+  }
+}
