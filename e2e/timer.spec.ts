@@ -1,21 +1,15 @@
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { chromium, expect, test } from 'playwright/test';
-
-const dist = path.resolve('dist');
+import { expect, test, type BrowserContext } from 'playwright/test';
+import {
+  badgeText,
+  closeExtension,
+  extensionIdFrom,
+  extensionWorker,
+  launchExtension,
+  startSession,
+} from './helpers';
 
 test('a short session finishes after the popup page is closed', async () => {
-  const userData = await mkdtemp(path.join(tmpdir(), 'splittimer-e2e-'));
-  const context = await chromium.launchPersistentContext(userData, {
-    headless: false,
-    args: [
-      `--disable-extensions-except=${dist}`,
-      `--load-extension=${dist}`,
-      '--no-first-run',
-      '--disable-default-apps',
-    ],
-  });
+  const { context, userData } = await launchExtension();
   try {
     const extensionId = await extensionIdFrom(context);
     const page = await context.newPage();
@@ -42,22 +36,12 @@ test('a short session finishes after the popup page is closed', async () => {
     await again.goto(`chrome-extension://${extensionId}/popup.html`);
     await expect(again.locator('#status')).toHaveText('Completed', { timeout: 20_000 });
   } finally {
-    await context.close();
-    await rm(userData, { recursive: true, force: true });
+    await closeExtension(context, userData);
   }
 });
 
 test('settings tabs show intervals, alerts, sounds, and presets', async () => {
-  const userData = await mkdtemp(path.join(tmpdir(), 'splittimer-e2e-'));
-  const context = await chromium.launchPersistentContext(userData, {
-    headless: false,
-    args: [
-      `--disable-extensions-except=${dist}`,
-      `--load-extension=${dist}`,
-      '--no-first-run',
-      '--disable-default-apps',
-    ],
-  });
+  const { context, userData } = await launchExtension();
   try {
     const extensionId = await extensionIdFrom(context);
     const page = await context.newPage();
@@ -87,6 +71,17 @@ test('settings tabs show intervals, alerts, sounds, and presets', async () => {
       panelId: 'panel-timer',
       hidden: '',
     });
+    const focus = page.getByRole('group', { name: 'Focus sound' });
+    await expect(focus.getByRole('radio', { name: 'Silent keepalive (40 Hz)' })).toBeChecked();
+    await expect(page.locator('#keepalive-volume')).toBeDisabled();
+    await expect(focus.getByRole('button', { name: 'Preview', exact: true })).toBeEnabled();
+    await focus.getByRole('radio', { name: 'Pink noise' }).check();
+    await expect(page.locator('#keepalive-volume')).toBeEnabled();
+    await expect(page.locator('#keepalive-volume')).toHaveValue('25');
+    await expect(page.locator('#keepalive-volume-value')).toHaveText('25 percent');
+    await page.locator('#keepalive-volume').fill('40');
+    await expect(page.locator('#keepalive-volume-value')).toHaveText('40 percent');
+    await expect.poll(() => savedFocus(context)).toBe('pink:0.4');
     const sleepNote = page.getByRole('checkbox', { name: /asleep/ });
     await sleepNote.uncheck();
     await expect(sleepNote).not.toBeChecked();
@@ -141,6 +136,9 @@ test('settings tabs show intervals, alerts, sounds, and presets', async () => {
     await page.getByRole('button', { name: 'Presets', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Start Gaming session' })).toBeDisabled();
     await page.getByRole('button', { name: 'Timer', exact: true }).click();
+    await expect(focus.getByRole('radio', { name: 'Pink noise' })).toBeChecked();
+    await expect(focus.getByRole('button', { name: 'Preview', exact: true })).toBeDisabled();
+    await expect(focus.getByText('This is playing with the timer.')).toBeVisible();
     const sessionSeconds = page.locator('#session-seconds');
     await expect(sessionSeconds).toBeEnabled();
     await sessionSeconds.fill('9');
@@ -149,6 +147,10 @@ test('settings tabs show intervals, alerts, sounds, and presets', async () => {
     await expect(sessionSeconds).toHaveValue('9');
     await page.getByRole('button', { name: 'Stop', exact: true }).click();
     await expect(page.locator('#session-banner')).toHaveCount(0);
+    await expect(focus.getByRole('button', { name: 'Preview', exact: true })).toBeEnabled();
+    await expect(
+      focus.getByText('Brown and pink noise play while a Precise timer is running.'),
+    ).toBeVisible();
     await expect(sessionSeconds).toHaveValue('9');
     await expect(page.getByText(/Make them match before starting/)).toBeVisible();
     await expect(headerStart).toBeDisabled();
@@ -164,22 +166,12 @@ test('settings tabs show intervals, alerts, sounds, and presets', async () => {
     await expect(gaming.getByText('1 hr · 2 equal intervals')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Copy of Gaming session' })).toBeVisible();
   } finally {
-    await context.close();
-    await rm(userData, { recursive: true, force: true });
+    await closeExtension(context, userData);
   }
 });
 
 test('a paused session keeps its remaining time after the popup closes', async () => {
-  const userData = await mkdtemp(path.join(tmpdir(), 'splittimer-e2e-'));
-  const context = await chromium.launchPersistentContext(userData, {
-    headless: false,
-    args: [
-      `--disable-extensions-except=${dist}`,
-      `--load-extension=${dist}`,
-      '--no-first-run',
-      '--disable-default-apps',
-    ],
-  });
+  const { context, userData } = await launchExtension();
   try {
     const extensionId = await extensionIdFrom(context);
     const page = await context.newPage();
@@ -212,22 +204,12 @@ test('a paused session keeps its remaining time after the popup closes', async (
     await expect(again.locator('#status')).toHaveText('Paused');
     await expect(again.locator('#clock')).toHaveText(clock);
   } finally {
-    await context.close();
-    await rm(userData, { recursive: true, force: true });
+    await closeExtension(context, userData);
   }
 });
 
 test('the toolbar badge keeps counting after the window closes', async () => {
-  const userData = await mkdtemp(path.join(tmpdir(), 'splittimer-e2e-'));
-  const context = await chromium.launchPersistentContext(userData, {
-    headless: false,
-    args: [
-      `--disable-extensions-except=${dist}`,
-      `--load-extension=${dist}`,
-      '--no-first-run',
-      '--disable-default-apps',
-    ],
-  });
+  const { context, userData } = await launchExtension();
   try {
     const extensionId = await extensionIdFrom(context);
     const page = await context.newPage();
@@ -243,22 +225,12 @@ test('the toolbar badge keeps counting after the window closes', async () => {
     const first = await badgeText(context);
     await expect.poll(() => badgeText(context), { timeout: 8_000 }).not.toBe(first);
   } finally {
-    await context.close();
-    await rm(userData, { recursive: true, force: true });
+    await closeExtension(context, userData);
   }
 });
 
 test('quick controls start the current setup and can open the timer', async () => {
-  const userData = await mkdtemp(path.join(tmpdir(), 'splittimer-e2e-'));
-  const context = await chromium.launchPersistentContext(userData, {
-    headless: false,
-    args: [
-      `--disable-extensions-except=${dist}`,
-      `--load-extension=${dist}`,
-      '--no-first-run',
-      '--disable-default-apps',
-    ],
-  });
+  const { context, userData } = await launchExtension();
   try {
     const extensionId = await extensionIdFrom(context);
     const page = await context.newPage();
@@ -287,10 +259,22 @@ test('quick controls start the current setup and can open the timer', async () =
       .poll(() => page.evaluate(() => document.body.getBoundingClientRect().width))
       .toBe(208);
   } finally {
-    await context.close();
-    await rm(userData, { recursive: true, force: true });
+    await closeExtension(context, userData);
   }
 });
+
+async function savedFocus(context: BrowserContext): Promise<string> {
+  const worker = await extensionWorker(context);
+  return worker.evaluate(async () => {
+    const stored = await chrome.storage.local.get('splittimer');
+    const value = stored.splittimer as {
+      prefs?: { keepaliveSound?: string; keepaliveVolume?: number };
+    };
+    const sound = value.prefs?.keepaliveSound ?? '';
+    const volume = value.prefs?.keepaliveVolume ?? '';
+    return `${sound}:${volume}`;
+  });
+}
 
 async function topHit(
   page: import('playwright').Page,
@@ -306,28 +290,4 @@ async function topHit(
       hidden: panel?.getAttribute('hidden') ?? '',
     };
   });
-}
-
-/** Start closes a real popup. A tab that ignores window.close() stays open. */
-async function startSession(page: import('playwright').Page): Promise<boolean> {
-  const stayedOpen = page.waitForEvent('close', { timeout: 2_000 }).then(
-    () => false,
-    () => !page.isClosed(),
-  );
-  await page.locator('#primary').click();
-  return stayedOpen;
-}
-
-async function badgeText(context: import('playwright').BrowserContext): Promise<string> {
-  let [worker] = context.serviceWorkers();
-  if (!worker) worker = await context.waitForEvent('serviceworker');
-  return worker.evaluate(async () => chrome.action.getBadgeText({}));
-}
-
-async function extensionIdFrom(context: import('playwright').BrowserContext): Promise<string> {
-  let [worker] = context.serviceWorkers();
-  if (!worker) worker = await context.waitForEvent('serviceworker');
-  const id = new URL(worker.url()).host;
-  if (!id) throw new Error('The extension did not start.');
-  return id;
 }

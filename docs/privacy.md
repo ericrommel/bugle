@@ -1,10 +1,8 @@
 # Privacy Policy for Bugle
 
-Last updated: 2026-12-19
+Last updated: 2026-12-20
 
 Bugle is a timer that runs in Chrome. It keeps your setups and the running session on your device. It does not collect personal data, browsing history, or page contents. It does not send data to the developer or to any other server.
-
-Replace the contact line at the bottom with a real email or support page before you publish this policy. The store listing must point at the public URL where this text is hosted.
 
 ## What stays on your device
 
@@ -13,14 +11,17 @@ Bugle stores:
 - Timer setups you create, including names, durations, intervals, alert rules, and sound choices.
 - Built-in presets you have edited, duplicated, or deleted.
 - The active session, so the timer can continue after the popup closes or Chrome restarts.
-- Display choices such as theme, notification options, and precise or battery-saver timing.
-- Audio files you choose to add, up to eight files and 1.5 MB each.
+- Display choices such as theme, notification options, precise or battery-saver timing, announcement language, and an optional voice name.
+- Audio files you choose to add, up to eight files and 1.5 MB each. Those files are stored in a local database in the extension, separate from the timer data. The extension does not request unlimited storage. A missing file is not uploaded anywhere. The timer falls back to a built-in chime.
+- A short local note of the latest playback request, so a failed alert can be retried on this device. That note is not analytics and is not sent anywhere.
 
-This information is stored by Chrome for this extension only, on this device. The extension does not use `chrome.storage.sync`, so the data is not copied to a Google account by Bugle.
+Timer data and the playback note are stored by Chrome for this extension only, on this device. The extension does not use `chrome.storage.sync`, so the data is not copied to a Google account by Bugle.
 
 A light or dark appearance is also copied into the extension page's own storage, under the key `splittimer-theme`, so the screen can match before the timer data loads. That copy stays on this device. Choosing the system appearance removes it.
 
-Spoken alerts use an English voice installed on the computer. The words are generated locally. They are not sent to a speech service.
+Spoken alerts use a voice installed on the computer. You can choose English, Spanish, or Brazilian Portuguese, and a voice from that computer. The words are generated locally. They are not sent to a speech service. If no matching voice is available, Bugle plays the alert sound without speech.
+
+Brown noise and pink noise, when you choose them in Precise mode, are generated in the extension while the timer runs. They are not downloaded and they are not saved as audio files.
 
 ## What the extension can see
 
@@ -40,6 +41,8 @@ Bugle does not use third-party services, advertising, or crash reporting.
 
 Bugle does not sell, rent, or share data with third parties. The developer does not receive a copy of your timers or audio files.
 
+If you press Share on a preset, Bugle builds a code on this device. It does not upload that code. The code leaves the device only when you copy it and paste or send it yourself. The code contains the preset name, the session length, the interval names and lengths, the break, and the alert rules. It does not contain theme, focus sound, or speech choices, and it does not contain audio files you added. Those sounds become built-in sounds when the code is imported.
+
 ## How long it is kept, and how to remove it
 
 Data remains until you change it, delete a preset or a custom sound, reset a built-in preset, or remove the extension. Removing Bugle from Chrome deletes the extension's local storage, including custom sounds, the theme copy, and the active session.
@@ -48,8 +51,8 @@ There is no account to delete and no server copy to erase.
 
 ## Changes to this policy
 
-If a later version stores or transmits data differently, this policy will be updated before that version is published, and the store listing will point at the updated text. Version 1.0.0 matches the behavior described above.
+If a later version stores or transmits data differently, this policy will be updated before that version is published, and the store listing will point at the updated text. Version 1.1.0 matches the behavior described above.
 
 ## Contact
 
-[PUBLISHER: replace this line with the email address or support page people should use for privacy questions.]
+Eric Dantas, [ericrommel@gmail.com](mailto:ericrommel@gmail.com)

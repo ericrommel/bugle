@@ -385,6 +385,11 @@ h2 {
   color: var(--warn);
 }
 
+p.hint[role='status'][data-empty] {
+  block-size: 0;
+  overflow: hidden;
+}
+
 .segment {
   text-align: center;
   color: var(--ink);

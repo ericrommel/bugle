@@ -129,7 +129,7 @@ Preview plays one sound on the settings page. Test sound, on the popup, and Test
 
 Volume is a slider from 0 to 100 percent. The default is 80 percent. "Play sounds" turns alert audio off or on. You can also turn off one event, such as the break sound, and leave the others on.
 
-"Speak announcements after the sound" is the master switch for speech. Each event under it has its own Play the sound and Also speak checkboxes. Speech needs an English voice installed on the computer. Preview voice lets you check that. An event can play its sound, speak, or both. Pause and resume do neither until you turn them on. Pause says "Session paused." Resume says "Session resumed."
+"Speak announcements after the sound" is the master switch for speech. Each event under it has its own Play the sound and Also speak checkboxes. Announcement language is English, Spanish, or Portuguese (Brazil). Pick a voice from the ones installed on this computer, or leave Automatic. Preview voice speaks a short sample, "Five minutes remaining" in the language you chose, before you rely on it in a session. The choice applies to the next announcement, including a session that is already running. Sounds and volume stay with the setup the session started with. If the saved voice is no longer installed, Bugle uses another voice for that language when one exists. If speech is unavailable, the alert sound still plays. An event can play its sound, speak, or both. Pause and resume do neither until you turn them on. In English, pause says "Session paused" and resume says "Session resumed." Spanish and Portuguese use the same moments in that language. The rest of the screens stay in English.
 
 The next-interval event speaks the next part's name when a break ends, such as "Interval 2." Its sound stays off until you turn that on. Stop, the natural end, and skipping the last part share the session-finished event. Skipping says "Session skipped."
 
@@ -147,7 +147,7 @@ The break is the pause after one interval finishes and before the next one start
 2. The status changes to Between intervals, and the screen names the next part.
 3. When the break ends, speech says the next part's name and that part's alerts apply.
 
-The default break is 5 seconds. Set Break between intervals to 0 hours, 0 minutes, and 0 seconds to start the next interval immediately. The longest break is 10 minutes. Precise mode keeps the count with the clock. Battery saver on a packed install can land late, so a missed second is skipped instead of spoken in a burst.
+The default break is 5 seconds. Set Break between intervals to 0 hours, 0 minutes, and 0 seconds to start the next interval immediately. The longest break is 10 minutes. With speech on, Precise mode counts the last 5 seconds with the clock. If that cue is noticed a little late, Bugle speaks the second that is left, such as "3" when 3 seconds remain. Battery saver can miss a one-second count, because it depends on Chrome alarms. A missed second is not spoken later as a burst.
 
 The break is added time. A 30-minute interval is still 30 minutes after a 5-second break. The session progress bar follows work time, not the break.
 
@@ -173,6 +173,10 @@ On Settings, then Presets, you can:
 - Restore original on one built-in preset, which puts that factory version back.
 - Reset built-in presets, which is also under the preset list in the popup. Each built-in that is still in the list goes back to its original lengths, alerts, and sounds. A built-in you deleted stays deleted. Presets you created stay. A question asks you to confirm, and Keep is the default.
 - Restore a built-in you deleted, using the buttons at the bottom of the Presets page. That also puts back the factory version of a built-in you still have.
+- Share a preset. Bugle copies a code that starts with BUGLE1. Copy link copies a link to this Settings page with that code in the address. The page says Copied! when the copy works. If the browser blocks the copy, the code stays on screen so you can select it.
+- Import a preset. Paste the code, or a link that contains it, then press Preview import. The page shows the name, the length, and how many intervals. Save imported preset stores it on this device. If that name is already in the list, the saved preset ends with (Imported). Opening a link fills the box and shows the preview. It does not save until you press the button.
+
+Bugle does not upload a shared preset. The code contains the name, the session length, the interval names and lengths, the break, and the alert rules. It does not contain the theme, the focus sound, or the speech language. An audio file you added is left out. The imported preset uses the built-in sound for that moment instead.
 
 Built-in presets you can edit:
 
@@ -188,10 +192,12 @@ Built-in presets you can edit:
 
 These are starting points. Change a length or an alert and the preset keeps it. Reset built-in presets puts those originals back for every built-in still in the list. Duplicate a preset first when you want both versions.
 
+Children's screen time is a timer preset. It does not lock the computer, block a game, or stop anyone from pausing or stopping the timer.
+
 ## Pause, resume, restart, and cancel
 
 - Pause freezes the remaining time and stays quiet. The icon says Hold. Turn on Session paused in Sounds if you want a sound or "Session paused."
-- Resume continues from that remaining time and stays quiet unless Session resumed is on. Alerts you already heard stay heard. One that was due and had not played yet can play when you resume.
+- Resume continues from that remaining time and stays quiet unless Session resumed is on. Alerts you already heard stay heard. Pause does not move the clock, so an alert does not become late just because you waited.
 - Restart drops the current session and starts again from the beginning, using the setup that session started with. A length or alert you changed while it was running waits for the next Start after Stop.
 - Stop finishes the session immediately. It plays the session-finished sound and says "Session completed." Alerts that had not arrived yet stay silent. The status changes to Completed.
 - Skip ends the current part. If a break is configured, the break still happens before the next part. Skipping the last part finishes the session and says "Session skipped."
@@ -227,11 +233,13 @@ If the session finished more than 5 minutes before Chrome noticed, Done stays of
 
 The popup and the Timer page in Settings tell you which timing fits the timer on screen.
 
-Precise mode is already selected. Keep it when the shortest moment is under 5 minutes. That includes a 5-second break, a 1-minute warning, or a short interval. Starting the timer does not play a sound of its own. You hear the alerts you configured.
+Precise mode is already selected. Keep it when the shortest moment is under 5 minutes. That includes a 5-second break, a 1-minute warning, or a short interval. Precise mode keeps a loop playing so Chrome is less likely to suspend the audio between alerts. The default loop is a very quiet 40 Hz tone. It is not one of your alerts. On the Timer page you can switch that loop to brown noise or pink noise and set its volume. The noise pauses when you pause and stops when the session ends. An alert or a spoken line lowers the noise for a moment, then brings it back. At 0 percent, Bugle uses the quiet tone again so the timer still stays awake. Battery saver does not play either loop.
 
-Battery saver fits a timer whose shortest moment is 5 minutes or more. An alert about 30 seconds late still lands close enough. After a Chrome Web Store install, Battery saver can be about 30 seconds late. An unpacked copy used for development can be closer.
+Battery saver fits a timer whose shortest moment is 5 minutes or more. It does not keep that tone playing. Alerts then depend on Chrome alarms. Chrome's documentation says an alarm fires at most once a second and may be delayed further. A late alarm can still be useful when every gap is several minutes. Bugle has not measured a store-installed delay, so the screen does not promise one.
 
 When the selected mode does not fit, the notice has one button: Use Precise mode, or Use Battery saver. The choice is saved on this computer and applies to a session that is already running.
+
+If Chrome delivers an alert late, Bugle still plays it when the delay is inside the window for that mode. An ordinary alert stays eligible for 20 seconds in Precise mode and 60 seconds in Battery saver. An interval change or the end of the session stays eligible for 30 seconds in Precise mode and 90 seconds in Battery saver. The spoken line uses the time left at that moment, not the time that was scheduled. After a longer gap, such as sleep, Bugle marks the old alerts as done and plays at most the one that still matters. It does not play the whole stack. A session that ended outside that window can show one notification instead of a sound, when that notification setting is on.
 
 ## Theme
 
@@ -292,6 +300,6 @@ On this computer, inside Chrome, for this extension. Nothing is sent to a server
 - If the speakers are muted, or Do Not Disturb is on, you may see the icon change and hear nothing.
 - Starting a timer should be silent until an alert is due. If a steady noise starts with the timer, switch Background timing to Battery saver and reload the extension from `chrome://extensions`.
 - If the parts do not add up to the session, Settings shows "Check before starting" and Start stays off until the totals match. The popup shows the same message and leaves Start off. Open Intervals and use "Use this total" or "Split equally".
-- If a spoken alert is missing, check that an English voice is installed and that speech is enabled both for sounds in general and for that rule.
+- If a spoken alert is missing, check the announcement language, Preview voice, and that speech is enabled both for sounds in general and for that event. The chime can still play when no voice is installed.
 - If a file you added does not play, try WAV or MP3 under 1.5 MB. A file the player cannot read falls back to the chime.
 - Reload the extension from `chrome://extensions` after an update if the popup looks stale. Close an open Settings tab and open Settings again so that tab loads the new page.

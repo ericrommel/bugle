@@ -24,6 +24,15 @@ export type ThemePreference = 'system' | 'light' | 'dark';
 
 export type BackgroundPrecision = 'precise' | 'saver';
 
+/**
+ * What Precise mode loops so background audio keeps running.
+ * Silent is the fixed quiet tone. Brown and pink are focus noise.
+ */
+export type KeepaliveSound = 'silent' | 'brown' | 'pink';
+
+/** Spoken announcements. The rest of the interface stays in English. */
+export type SpeechLanguage = 'en' | 'es' | 'pt-BR';
+
 export type Phase = 'idle' | 'running' | 'paused' | 'transitioning' | 'completed';
 
 export interface Interval {
@@ -105,6 +114,17 @@ export interface Preferences {
   notificationsEnabled: boolean;
   notifyOnEveryAlert: boolean;
   backgroundPrecision: BackgroundPrecision;
+  /**
+   * Precise-mode loop. Existing installs default to the quiet tone.
+   * Brown and pink noise use {@link keepaliveVolume}.
+   */
+  keepaliveSound: KeepaliveSound;
+  /** Linear gain for brown and pink noise, from 0 to 1. The quiet tone ignores it. */
+  keepaliveVolume: number;
+  /** Language of spoken announcements. Existing installs default to English. */
+  speechLanguage: SpeechLanguage;
+  /** Empty string picks the first compatible voice installed on this computer. */
+  speechVoiceURI: string;
 }
 
 export interface CustomSoundMeta {
@@ -203,6 +223,8 @@ export interface ArmEffect {
   deadlineAt: number | null;
   keepalive: boolean;
   sessionId: string | null;
+  keepaliveSound: KeepaliveSound;
+  keepaliveVolume: number;
 }
 
 export interface BadgeEffect {
@@ -222,6 +244,7 @@ export type Action =
   | { type: 'SAVE_PRESET'; name: string }
   | { type: 'UPDATE_PRESET'; presetId: string; name?: string }
   | { type: 'DUPLICATE_PRESET'; presetId: string }
+  | { type: 'IMPORT_PRESET'; payload: unknown }
   | { type: 'DELETE_PRESET'; presetId: string }
   | { type: 'RESET_BUILTIN'; builtinId: string }
   | { type: 'RESET_BUILTINS' }

@@ -1,4 +1,5 @@
 import { clone } from './clone';
+import { normalizeKeepaliveSound, normalizeKeepaliveVolume } from './keepalive';
 import { createInitialState, defaultPreferences, mergeMissingBuiltins } from './presets';
 import type {
   ActiveSession,
@@ -222,6 +223,16 @@ function sanitizePrefs(value: unknown, fallback: Preferences): Preferences {
     notificationsEnabled: value.notificationsEnabled !== false,
     notifyOnEveryAlert: value.notifyOnEveryAlert === true,
     backgroundPrecision: value.backgroundPrecision === 'saver' ? 'saver' : 'precise',
+    keepaliveSound: normalizeKeepaliveSound(value.keepaliveSound),
+    keepaliveVolume: normalizeKeepaliveVolume(value.keepaliveVolume),
+    speechLanguage:
+      value.speechLanguage === 'es' || value.speechLanguage === 'pt-BR'
+        ? value.speechLanguage
+        : 'en',
+    speechVoiceURI:
+      typeof value.speechVoiceURI === 'string' && value.speechVoiceURI.trim().length <= 300
+        ? value.speechVoiceURI.trim()
+        : '',
   };
 }
 

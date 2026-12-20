@@ -7,6 +7,8 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   reporter: 'list',
+  globalSetup: './scripts/e2e-coverage-setup.mjs',
+  globalTeardown: './scripts/e2e-coverage.mjs',
   use: {
     viewport: { width: 480, height: 800 },
   },

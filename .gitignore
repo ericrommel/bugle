@@ -1,9 +1,27 @@
+# Dependencies and builds
 node_modules/
 dist/
+*.zip
+
+# Test output and coverage reports
 coverage/
+e2e-coverage/
 test-results/
 playwright-report/
-*.log
-.DS_Store
-*.zip
+blob-report/
+playwright/.cache/
+
+# Caches and machine-local tooling
 .vite/
+*.tsbuildinfo
+.husky/_/
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.local
+
+# Operating system
+.DS_Store
+Thumbs.db
