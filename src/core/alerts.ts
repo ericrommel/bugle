@@ -7,18 +7,23 @@ import type {
   Occurrence,
   Preferences,
   SoundSettings,
+  SpeechLanguage,
   TimerConfig,
 } from './types';
+import { normalizeSpeechLanguage } from './speech';
 import {
+  breakPhrase,
   intervalCompletePhrase,
+  intervalStartingPhrase,
   ruleLogMessage,
   rulePhrase,
   sessionEndPhrase,
   sessionStartPhrase,
+  spokenIntervalLabel,
 } from './voice';
 
 /** Spoken countdown covers this many whole seconds at the end of a break. */
-const BREAK_COUNT_SECONDS = 5;
+export const BREAK_COUNT_SECONDS = 5;
 
 /** Times, in elapsed milliseconds, when a rule fires inside a window of `durationMs`. */
 export function firePoints(rule: AlertRule, durationMs: number): number[] {
@@ -50,6 +55,7 @@ export function firePoints(rule: AlertRule, durationMs: number): number[] {
 }
 
 export function occurrencesForSegment(session: ActiveSession, prefs: Preferences): Occurrence[] {
+  const language = normalizeSpeechLanguage(prefs.speechLanguage);
   if (session.segmentKind === 'transition') return transitionCountdown(session);
   const interval = session.config.intervals[session.intervalIndex];
   if (!interval) return [];
@@ -61,7 +67,8 @@ export function occurrencesForSegment(session: ActiveSession, prefs: Preferences
   if (session.intervalIndex === 0) {
     const phrase = sessionStartPhrase(
       durationMs,
-      session.config.splitEnabled ? intervalLabel(interval, 0) : null,
+      session.config.splitEnabled ? spokenIntervalLabel(interval, 0, language) : null,
+      language,
     );
     items.push({
       key: 'session-start',
@@ -82,8 +89,8 @@ export function occurrencesForSegment(session: ActiveSession, prefs: Preferences
 
   const nextIntervalSound =
     sounds.masterEnabled && sounds.intervalStartEnabled && sounds.intervalStartSoundId !== 'none';
-  const startName = `${intervalLabel(interval, session.intervalIndex)}.`;
-  const nextIntervalVoice = speaks(sounds, sounds.announceIntervalStart, startName);
+  const startLabel = spokenIntervalLabel(interval, session.intervalIndex, language);
+  const nextIntervalVoice = speaks(sounds, sounds.announceIntervalStart, `${startLabel}.`);
   if (
     session.intervalIndex > 0 &&
     session.config.transitionMs > 0 &&
@@ -98,7 +105,7 @@ export function occurrencesForSegment(session: ActiveSession, prefs: Preferences
       soundEnabled: nextIntervalSound,
       voice: nextIntervalVoice,
       urgency: 0,
-      logMessage: `${intervalLabel(interval, session.intervalIndex)} starting.`,
+      logMessage: intervalStartingPhrase(startLabel, language),
       notify: false,
       notificationTitle: '',
       notificationMessage: '',
@@ -109,6 +116,8 @@ export function occurrencesForSegment(session: ActiveSession, prefs: Preferences
     for (const point of pointsInThisInterval(rule, session, interval, durationMs)) {
       const scope = rule.scope === 'session' ? 'session' : 'interval';
       const voiceOn = session.config.sounds.voiceEnabled && rule.voiceEnabled;
+      const phrase = rulePhrase(rule, point.atMs, durationMs, scope, language);
+      const logged = ruleLogMessage(rule, point.atMs, durationMs, scope, language);
       items.push({
         key: `rule:${rule.id}:${rule.scope}:${session.intervalIndex}:${point.ordinal}`,
         atMs: point.atMs,
@@ -117,12 +126,12 @@ export function occurrencesForSegment(session: ActiveSession, prefs: Preferences
         soundId: rule.soundId,
         soundEnabled:
           session.config.sounds.masterEnabled && rule.soundEnabled && rule.soundId !== 'none',
-        voice: voiceOn ? rulePhrase(rule, point.atMs, durationMs, scope) : null,
+        voice: voiceOn ? phrase : null,
         urgency: Math.max(0, durationMs - point.atMs),
-        logMessage: ruleLogMessage(rule, point.atMs, durationMs, scope),
+        logMessage: logged,
         notify: prefs.notifyOnEveryAlert,
         notificationTitle: 'Bugle',
-        notificationMessage: ruleLogMessage(rule, point.atMs, durationMs, scope),
+        notificationMessage: logged,
       });
     }
   }
@@ -138,19 +147,23 @@ export function occurrencesForSegment(session: ActiveSession, prefs: Preferences
         sounds.masterEnabled &&
         sounds.sessionCompleteEnabled &&
         sounds.sessionCompleteSoundId !== 'none',
-      voice: speaks(sounds, sounds.sessionCompleteVoiceEnabled, sessionEndPhrase('completed')),
+      voice: speaks(
+        sounds,
+        sounds.sessionCompleteVoiceEnabled,
+        sessionEndPhrase('completed', language),
+      ),
       urgency: -1000,
-      logMessage: sessionEndPhrase('completed'),
+      logMessage: sessionEndPhrase('completed', language),
       notify: true,
       notificationTitle: 'Session completed',
       notificationMessage: 'Your Bugle session is finished.',
     });
   } else {
     const name = intervalLabel(interval, session.intervalIndex);
-    const finished = intervalCompletePhrase(interval, session.intervalIndex);
+    const finished = intervalCompletePhrase(interval, session.intervalIndex, language);
     // The first countdown word shares this instant with the 0% alert. It rides
     // the interval-complete item so that one line wins over the percent phrase.
-    const boundaryVoice = breakBoundaryVoice(sounds, session.config.transitionMs);
+    const boundaryVoice = breakBoundaryVoice(sounds, session.config.transitionMs, language);
     items.push({
       key: `interval-complete:${session.intervalIndex}`,
       atMs: durationMs,
@@ -183,7 +196,7 @@ export function occurrencesForSegment(session: ActiveSession, prefs: Preferences
         soundEnabled: breakSound,
         voice: null,
         urgency: -400,
-        logMessage: 'Break.',
+        logMessage: breakPhrase(language),
         notify: false,
         notificationTitle: '',
         notificationMessage: '',
@@ -218,11 +231,15 @@ function breakSpeechEnabled(sounds: SoundSettings): boolean {
   );
 }
 
-function breakBoundaryVoice(sounds: SoundSettings, transitionMs: number): string | null {
+function breakBoundaryVoice(
+  sounds: SoundSettings,
+  transitionMs: number,
+  language: SpeechLanguage,
+): string | null {
   if (!breakSpeechEnabled(sounds) || transitionMs <= 0) return null;
   const seconds = Math.round(transitionMs / 1000);
   if (seconds <= 0) return null;
-  if (seconds > BREAK_COUNT_SECONDS) return 'Break.';
+  if (seconds > BREAK_COUNT_SECONDS) return breakPhrase(language);
   return String(seconds);
 }
 

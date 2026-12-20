@@ -10,25 +10,44 @@ import {
   type Effect,
   type PlayEffect,
 } from '../core';
+import { DEFAULT_KEEPALIVE_VOLUME } from '../core/keepalive';
+import { normalizeSpeechLanguage, normalizeVoiceURI } from '../core/speech';
+import {
+  PLAYBACK_RETRY_MS,
+  createPending,
+  decideResult,
+  decideResume,
+  decideTransportFailure,
+  markSent,
+  readPending,
+  type PendingPlayback,
+  type PlaybackDecision,
+  type PlaybackResultStatus,
+} from '../platform/playback';
+import {
+  isClientRequest,
+  isPlaybackMessage,
+  isTickMessage,
+  type ArmMessage,
+  type ClientRequest,
+  type ClientResponse,
+  type PlaybackMessage,
+  type PlayMessage,
+  type SilenceMessage,
+} from '../platform/protocol';
 import {
   BADGE_ALARM,
   BADGE_TICK_ALARM,
   DEADLINE_ALARM,
   IMMEDIATE_DEADLINE_LIMIT,
+  LAST_PLAYBACK_KEY,
+  PLAYBACK_ALARM,
+  PLAYBACK_KEY,
   STORAGE_KEY,
   WATCHDOG_ALARM,
   advanceBurst,
   alarmWhen,
 } from '../platform/schedule';
-import {
-  isClientRequest,
-  isTickMessage,
-  type ArmMessage,
-  type ClientRequest,
-  type ClientResponse,
-  type PlayMessage,
-  type SilenceMessage,
-} from '../platform/protocol';
 
 /**
  * Timer state lives in chrome.storage.local. The variables below are only the
@@ -52,14 +71,26 @@ function enqueue<T>(task: () => Promise<T>): Promise<T> {
 }
 
 chrome.runtime.onInstalled.addListener(() => {
-  void enqueue(() => reconcile());
+  void enqueue(async () => {
+    const state = await reconcile();
+    await resumePlayback(state);
+  });
 });
 
 chrome.runtime.onStartup.addListener(() => {
-  void enqueue(() => reconcile());
+  void enqueue(async () => {
+    const state = await reconcile();
+    await resumePlayback(state);
+  });
 });
 
 chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === PLAYBACK_ALARM) {
+    void enqueue(async () => {
+      await resumePlayback(await loadState());
+    });
+    return;
+  }
   if (alarm.name === BADGE_TICK_ALARM) {
     void enqueue(() => refreshRunningBadge());
     return;
@@ -85,10 +116,17 @@ chrome.runtime.onConnect.addListener((port) => {
   port.onMessage.addListener((message) => {
     onPortMessage(message);
   });
-  void enqueue(() => reconcile());
+  void enqueue(async () => {
+    const state = await reconcile();
+    await resumePlayback(state);
+  });
 });
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (isPlaybackMessage(message)) {
+    void enqueue(() => handlePlayback(message));
+    return false;
+  }
   if (isTickMessage(message)) {
     void (async () => {
       try {
@@ -172,20 +210,21 @@ async function reconcile(): Promise<AppState> {
 
 async function commit(previous: AppState, next: AppState, effects: Effect[]): Promise<AppState> {
   if (stableStringify(previous) !== stableStringify(next)) await saveState(next);
-  await applyEffects(effects);
+  await applyEffects(effects, next);
   await syncBadgeAlarm(next);
   await syncBadgeTick(next);
   return next;
 }
 
-async function applyEffects(effects: Effect[]): Promise<void> {
+async function applyEffects(effects: Effect[], state: AppState): Promise<void> {
+  await retireForeignPlayback(state.session?.id ?? null);
   let played = false;
   for (const effect of effects) {
     if (effect.type === 'silence') await silencePlayback();
   }
   for (const effect of effects) {
     if (effect.type !== 'play') continue;
-    await playEffect(effect);
+    await playEffect(effect, state);
     if (effect.sounds.length > 0 || effect.voice) played = true;
     if (effect.notification) await notify(effect.notification.title, effect.notification.message);
   }
@@ -199,6 +238,12 @@ async function applyEffects(effects: Effect[]): Promise<void> {
 }
 
 async function silencePlayback(): Promise<void> {
+  const pending = await loadPending();
+  if (pending) await applyDecision({ type: 'clear', record: 'interrupted' }, pending.id);
+  await postSilence();
+}
+
+async function postSilence(): Promise<void> {
   if (!(await hasOffscreen())) return;
   const port = offscreenPort ?? (await waitForPort(500));
   if (!port) return;
@@ -209,37 +254,137 @@ async function silencePlayback(): Promise<void> {
   }
 }
 
-async function playEffect(effect: PlayEffect): Promise<void> {
-  await ensureOffscreen();
-  const port = await waitForPort();
-  if (!port) {
-    await noteFailure(new Error('The audio player did not connect.'));
-    return;
-  }
-  port.postMessage({
-    type: 'PLAY',
+async function playEffect(effect: PlayEffect, state: AppState): Promise<void> {
+  const pending = createPending({
+    id: newPlaybackId(),
+    sessionId: state.session?.id ?? null,
     sounds: effect.sounds,
     voice: effect.voice,
     volume: effect.volume,
+    speechLanguage: normalizeSpeechLanguage(state.prefs.speechLanguage),
+    speechVoiceURI: normalizeVoiceURI(state.prefs.speechVoiceURI),
+    now: Date.now(),
   });
+  await deliver(pending);
 }
 
 async function previewSound(): Promise<void> {
-  const cue = testCue(await loadState(), Date.now());
+  const state = await loadState();
+  const cue = testCue(state, Date.now());
   if (cue.sounds.length === 0 && !cue.voice) return;
   audioHoldUntil = Date.now() + 20_000;
-  await ensureOffscreen();
-  const port = await waitForPort();
-  if (!port) {
-    await noteFailure(new Error('The audio player did not connect.'));
+  await playEffect(
+    { type: 'play', sounds: cue.sounds, voice: cue.voice, volume: cue.volume, notification: null },
+    state,
+  );
+}
+
+async function deliver(pending: PendingPlayback): Promise<void> {
+  const sent = markSent(pending, Date.now());
+  await savePending(sent);
+  try {
+    await ensureOffscreen();
+    const port = await waitForPort();
+    if (!port) throw new Error('The audio player did not connect.');
+    port.postMessage(toPlayMessage(sent));
+  } catch (error) {
+    await noteFailure(error);
+    const decision = decideTransportFailure(sent, Date.now());
+    if (decision.type === 'clear') await applyDecision(decision, sent.id);
+    else await savePending(decision.type === 'wait' ? decision.pending : sent);
+  }
+  const current = await loadPending();
+  if (!current || current.id !== sent.id || current.accepted) return;
+  try {
+    await chrome.alarms.create(PLAYBACK_ALARM, { when: Date.now() + PLAYBACK_RETRY_MS });
+  } catch (error) {
+    await noteFailure(error);
+  }
+}
+
+async function handlePlayback(message: PlaybackMessage): Promise<void> {
+  const pending = await loadPending();
+  const decision = decideResult(pending, message, Date.now());
+  await applyDecision(decision, message.id);
+}
+
+async function resumePlayback(state: AppState): Promise<void> {
+  const pending = await loadPending();
+  const decision = decideResume(pending, Date.now(), state.session?.id ?? null);
+  await applyDecision(decision, pending?.id ?? '');
+}
+
+async function retireForeignPlayback(sessionId: string | null): Promise<void> {
+  const pending = await loadPending();
+  if (!pending?.sessionId || pending.sessionId === sessionId) return;
+  await applyDecision({ type: 'clear', record: 'gave-up' }, pending.id);
+  await postSilence();
+}
+
+async function applyDecision(decision: PlaybackDecision, id: string): Promise<void> {
+  if (decision.type === 'send') {
+    await deliver(decision.pending);
     return;
   }
-  port.postMessage({
+  if (decision.type === 'wait') {
+    await savePending(decision.pending);
+    if (decision.pending.accepted) {
+      await clearPlaybackAlarm();
+      await writeLast('accepted', decision.pending.id);
+    }
+    return;
+  }
+  await clearPlaybackAlarm();
+  await chrome.storage.local.remove(PLAYBACK_KEY);
+  if (decision.record && id) await writeLast(decision.record, id);
+}
+
+function toPlayMessage(pending: PendingPlayback): PlayMessage {
+  return {
     type: 'PLAY',
-    sounds: cue.sounds,
-    voice: cue.voice,
-    volume: cue.volume,
-  } satisfies PlayMessage);
+    id: pending.id,
+    sounds: pending.sounds,
+    voice: pending.voice,
+    volume: pending.volume,
+    speechLanguage: pending.speechLanguage,
+    speechVoiceURI: pending.speechVoiceURI,
+  };
+}
+
+function newPlaybackId(): string {
+  return `play_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+async function loadPending(): Promise<PendingPlayback | null> {
+  try {
+    const stored = await chrome.storage.local.get(PLAYBACK_KEY);
+    return readPending(stored[PLAYBACK_KEY]);
+  } catch (error) {
+    await noteFailure(error);
+    return null;
+  }
+}
+
+async function savePending(pending: PendingPlayback): Promise<void> {
+  await chrome.storage.local.set({ [PLAYBACK_KEY]: pending });
+}
+
+async function clearPlaybackAlarm(): Promise<void> {
+  try {
+    await chrome.alarms.clear(PLAYBACK_ALARM);
+  } catch (error) {
+    await noteFailure(error);
+  }
+}
+
+async function writeLast(status: PlaybackResultStatus, id: string): Promise<void> {
+  try {
+    await chrome.storage.local.set({
+      [LAST_PLAYBACK_KEY]: { id, status, at: Date.now() },
+    });
+  } catch (error) {
+    await noteFailure(error);
+  }
 }
 
 async function armScheduler(
@@ -252,7 +397,14 @@ async function armScheduler(
   const active = arm.keepalive || deadlineAt != null;
   await syncAlarms(deadlineAt, active);
   await syncOffscreen(
-    { type: 'ARM', deadlineAt, keepalive: arm.keepalive, sessionId: arm.sessionId },
+    {
+      type: 'ARM',
+      deadlineAt,
+      keepalive: arm.keepalive,
+      sessionId: arm.sessionId,
+      keepaliveSound: arm.keepaliveSound,
+      keepaliveVolume: arm.keepaliveVolume,
+    },
     keepDocument,
   );
 }
@@ -322,7 +474,14 @@ async function syncOffscreen(arm: ArmMessage, keepDocument: boolean): Promise<vo
   const needsDocument =
     Date.now() < audioHoldUntil || keepDocument || arm.keepalive || arm.deadlineAt != null;
   if (!needsDocument) {
-    postToOffscreen({ type: 'ARM', deadlineAt: null, keepalive: false, sessionId: null });
+    postToOffscreen({
+      type: 'ARM',
+      deadlineAt: null,
+      keepalive: false,
+      sessionId: null,
+      keepaliveSound: 'silent',
+      keepaliveVolume: DEFAULT_KEEPALIVE_VOLUME,
+    });
     await closeOffscreen();
     return;
   }
@@ -362,10 +521,11 @@ async function ensureOffscreen(): Promise<void> {
 
 async function createOffscreen(): Promise<void> {
   try {
+    // AUDIO_PLAYBACK is the only offscreen reason: alert sounds and optional focus noise.
     await chrome.offscreen.createDocument({
       url: 'offscreen.html',
       reasons: [chrome.offscreen.Reason.AUDIO_PLAYBACK],
-      justification: 'Play timer alerts while the popup is closed.',
+      justification: 'Play timer alerts and ambient focus noise while the popup is closed.',
     });
   } catch (error) {
     const message = messageOf(error).toLowerCase();

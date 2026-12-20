@@ -3,8 +3,12 @@ import { clone } from './clone';
 import { describeBadge, nextDeadlineAt, segmentDurationMs, segmentElapsedMs } from './display';
 import { createId } from './id';
 import { snapshotConfig, totalWorkMs } from './intervals';
+import { normalizeKeepaliveSound, normalizeKeepaliveVolume } from './keepalive';
 import { LIMITS } from './limits';
 import { createBuiltinPresets, findPreset, freshConfig } from './presets';
+import { importSharePayload, importedPresetName } from './share';
+import { chooseRecoveredGroup, freshenAudibleGroup } from './recovery';
+import { normalizeSpeechLanguage, normalizeVoiceURI } from './speech';
 import type {
   Action,
   ActiveSession,
@@ -81,6 +85,26 @@ export function reduce(input: AppState, action: Action, now: number): ReduceResu
       }
       preset.config = clone(state.draft);
       state.selectedPresetId = preset.id;
+      return done(plain(state, now));
+    }
+    case 'IMPORT_PRESET': {
+      const imported = importSharePayload(action.payload);
+      if (!imported.ok) {
+        return fail(state, imported.errors[0] ?? 'This preset could not be imported.');
+      }
+      const name = importedPresetName(
+        imported.name,
+        state.presets.map((preset) => preset.name),
+      );
+      const preset = {
+        id: createId('preset'),
+        builtinId: null,
+        name,
+        config: clone(imported.config),
+      };
+      state.presets.push(preset);
+      state.selectedPresetId = preset.id;
+      state.draft = clone(imported.config);
       return done(plain(state, now));
     }
     case 'DUPLICATE_PRESET': {
@@ -195,7 +219,7 @@ function stopSession(state: AppState, now: number): Step {
   if (!session || session.phase === 'completed') return plain(state, now);
   markFired(session, occurrencesForSegment(session, state.prefs));
   const sounds = session.config.sounds;
-  const phrase = sessionEndPhrase('completed');
+  const phrase = sessionEndPhrase('completed', state.prefs.speechLanguage);
   const completion: Occurrence = {
     key: 'session-stopped',
     atMs: 0,
@@ -249,7 +273,7 @@ function pauseSession(state: AppState, now: number): Step {
         soundId: audio.sessionPauseSoundId,
         soundEnabled: audio.sessionPauseEnabled,
         voiceEnabled: audio.sessionPauseVoiceEnabled,
-        phrase: sessionPausePhrase(),
+        phrase: sessionPausePhrase(state.prefs.speechLanguage),
       }),
       state,
       now,
@@ -280,7 +304,7 @@ function resumeSession(state: AppState, now: number): Step {
     soundId: audio.sessionResumeSoundId,
     soundEnabled: audio.sessionResumeEnabled,
     voiceEnabled: audio.sessionResumeVoiceEnabled,
-    phrase: sessionResumePhrase(),
+    phrase: sessionResumePhrase(state.prefs.speechLanguage),
   });
   const rest = stepped.effects.filter((effect) => effect.type !== 'play');
   return {
@@ -333,7 +357,7 @@ function skipSession(state: AppState, now: number): Step {
   if (isLast) {
     for (const item of ending) {
       if (item.kind !== 'session-complete') continue;
-      const phrase = sessionEndPhrase('skipped');
+      const phrase = sessionEndPhrase('skipped', state.prefs.speechLanguage);
       item.voice =
         session.config.sounds.voiceEnabled && session.config.sounds.sessionCompleteVoiceEnabled
           ? phrase
@@ -381,7 +405,10 @@ interface Step {
 function step(state: AppState, now: number): Step {
   const before = state.session?.phase ?? null;
   const groups = state.session ? walk(state.session, state.prefs, now) : [];
-  const chosen = chooseAudibleGroup(groups, now);
+  const chosen = chooseRecoveredGroup(groups, now, state.prefs.backgroundPrecision);
+  if (chosen && state.session) {
+    freshenAudibleGroup(state.session, chosen, now, state.prefs.speechLanguage);
+  }
   const play = chosen ? playbackFromItems(chosen.items, state) : null;
   const announced = Boolean(play && (play.sounds.length > 0 || play.voice));
   if (state.session) {
@@ -482,15 +509,6 @@ function completeSegment(session: ActiveSession, boundaryWall: number): void {
   session.elapsedMs = 0;
   session.runningSince = boundaryWall;
   session.phase = 'running';
-}
-
-function chooseAudibleGroup(groups: DueGroup[], now: number): DueGroup | null {
-  const audible = groups.filter((group) => {
-    const completion = group.items.some((item) => item.kind === 'session-complete');
-    const grace = completion ? LIMITS.completionGraceMs : LIMITS.soundGraceMs;
-    return group.fireWall >= now - grace;
-  });
-  return audible.length > 0 ? (audible[audible.length - 1] ?? null) : null;
 }
 
 function playbackFromItems(items: Occurrence[], state: AppState): PlayEffect | null {
@@ -673,6 +691,8 @@ function chromeEffects(state: AppState, now: number): Effect[] {
       deadlineAt: deadline,
       keepalive: Boolean(active && state.prefs.backgroundPrecision === 'precise'),
       sessionId: session?.id ?? null,
+      keepaliveSound: state.prefs.keepaliveSound,
+      keepaliveVolume: state.prefs.keepaliveVolume,
     },
     { type: 'badge', ...badge },
   ];
@@ -689,6 +709,10 @@ function sanitizePrefs(prefs: Preferences): Preferences {
     notificationsEnabled: Boolean(prefs.notificationsEnabled),
     notifyOnEveryAlert: Boolean(prefs.notifyOnEveryAlert),
     backgroundPrecision,
+    keepaliveSound: normalizeKeepaliveSound(prefs.keepaliveSound),
+    keepaliveVolume: normalizeKeepaliveVolume(prefs.keepaliveVolume),
+    speechLanguage: normalizeSpeechLanguage(prefs.speechLanguage),
+    speechVoiceURI: normalizeVoiceURI(prefs.speechVoiceURI),
   };
 }
 

@@ -1,0 +1,64 @@
+name: Unit tests
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'badges/**'
+  pull_request:
+
+permissions:
+  actions: write
+  contents: write
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Unit tests with coverage
+        run: npm run test:coverage
+
+      - name: Publish the unit coverage badge
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add badges/coverage-unit.svg
+          if git diff --cached --quiet; then
+            echo "Unit coverage badge is unchanged."
+            exit 0
+          fi
+          HUSKY=0 git commit -m "Update unit coverage badge [skip ci]"
+          for attempt in 1 2 3; do
+            if git pull --rebase origin main && git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "Push attempt ${attempt} did not land. Retrying."
+            sleep $((attempt * 2))
+          done
+          exit 1

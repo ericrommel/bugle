@@ -8,8 +8,11 @@ export default tseslint.config(
       'dist/**',
       'node_modules/**',
       'coverage/**',
+      'e2e-coverage/**',
       'test-results/**',
       'playwright-report/**',
+      'blob-report/**',
+      'playwright/.cache/**',
     ],
   },
   js.configs.recommended,
@@ -28,6 +31,7 @@ export default tseslint.config(
     languageOptions: {
       globals: {
         Buffer: 'readonly',
+        URL: 'readonly',
         console: 'readonly',
         process: 'readonly',
       },

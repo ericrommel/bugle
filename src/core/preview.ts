@@ -1,5 +1,7 @@
 import { projectSession } from './display';
+import { normalizeSpeechLanguage } from './speech';
 import type { AppState, TimerConfig } from './types';
+import { noSessionPhrase, spokenLiveStatus } from './voice';
 
 export interface TestCue {
   sounds: string[];
@@ -19,13 +21,16 @@ export function testCue(state: AppState, now: number): TestCue {
   const config = active ? session.config : state.draft;
   const audio = config.sounds;
   const soundId = audio.masterEnabled ? configuredAlertSound(config) : null;
+  const language = normalizeSpeechLanguage(state.prefs.speechLanguage);
+  const display = projectSession(state, now);
+  const spoken = active
+    ? language === 'en'
+      ? display.liveStatus
+      : spokenLiveStatus(display, session?.endReason ?? null, language)
+    : noSessionPhrase(language);
   return {
     sounds: soundId ? [soundId] : [],
-    voice: audio.voiceEnabled
-      ? active
-        ? projectSession(state, now).liveStatus
-        : 'No session is active.'
-      : null,
+    voice: audio.voiceEnabled ? spoken : null,
     volume: audio.volume,
   };
 }

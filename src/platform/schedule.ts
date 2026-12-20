@@ -4,6 +4,12 @@ export const WATCHDOG_ALARM = 'splittimer-watchdog';
 export const BADGE_ALARM = 'splittimer-badge';
 /** Wakes the worker while a session is running so the toolbar time keeps moving. */
 export const BADGE_TICK_ALARM = 'splittimer-badge-tick';
+/** Retries an alert the audio document has not accepted yet. */
+export const PLAYBACK_ALARM = 'splittimer-playback';
+/** In-flight alert request. Separate from timer state so a retry does not replay the session. */
+export const PLAYBACK_KEY = 'splittimer-playback';
+/** Latest audio-document result. Local diagnostics for tests and support. */
+export const LAST_PLAYBACK_KEY = 'splittimer-last-playback';
 
 /** Stop re-arming a deadline that is still in the past after this many tries. */
 export const IMMEDIATE_DEADLINE_LIMIT = 5;

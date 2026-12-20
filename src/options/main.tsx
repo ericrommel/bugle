@@ -5,6 +5,7 @@ import {
   configSummary,
   createBuiltinPresets,
   createId,
+  extractShareCode,
   findPreset,
   formatWords,
   percentRule,
@@ -23,8 +24,12 @@ import {
 } from '../core';
 import { LIMITS } from '../core/limits';
 import { deleteCustomSound, loadCustomSound, saveCustomSound } from '../platform/sound-store';
+import { voicePreviewPhrase } from '../core';
 import { DurationFields } from '../ui/duration-fields';
+import { SoundscapePreferences } from '../ui/soundscape-preferences';
+import { SpeechPreferences } from '../ui/speech-preferences';
 import { PrecisionNotice } from '../ui/precision-notice';
+import { PresetImport, PresetShareButtons } from '../ui/preset-share';
 import { ResetPresets } from '../ui/reset-presets';
 import { sendToBackground } from '../ui/messages';
 import { sessionNote } from '../ui/session-note';
@@ -58,7 +63,8 @@ const AUDIO_TYPES = new Set([
 
 function Settings() {
   const app = useApp();
-  const [tab, setTab] = useState<TabId>('timer');
+  const [openedFromShare] = useState(() => extractShareCode(window.location.href));
+  const [tab, setTab] = useState<TabId>(openedFromShare ? 'presets' : 'timer');
   const [presetName, setPresetName] = useState('');
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
@@ -107,9 +113,22 @@ function Settings() {
     void playerRef.current.play([soundId], null, state.draft.sounds.volume, loadCustomSound);
   }
 
-  function previewVoice(phrase: string): void {
+  function previewSoundscape(): void {
+    if (!app.state) return;
     playerRef.current ??= new AlertPlayer();
-    void playerRef.current.play([], phrase, state.draft.sounds.volume, loadCustomSound);
+    playerRef.current.previewKeepalive({
+      sound: app.state.prefs.keepaliveSound,
+      volume: app.state.prefs.keepaliveVolume,
+    });
+  }
+
+  function previewVoice(): void {
+    playerRef.current ??= new AlertPlayer();
+    const phrase = voicePreviewPhrase(state.prefs.speechLanguage);
+    void playerRef.current.play([], phrase, state.draft.sounds.volume, loadCustomSound, {
+      language: state.prefs.speechLanguage,
+      voiceURI: state.prefs.speechVoiceURI,
+    });
   }
 
   async function upload(file: File): Promise<void> {
@@ -241,7 +260,7 @@ function Settings() {
           hidden={tab === 'timer' ? undefined : 'until-found'}
         >
           <div class="panel-body">
-            <TimerPanel app={app} />
+            <TimerPanel app={app} onPreviewSoundscape={previewSoundscape} />
           </div>
         </section>
         <section
@@ -301,6 +320,7 @@ function Settings() {
               onPresetName={setPresetName}
               onAskDelete={askDelete}
               sessionActive={note != null}
+              initialCode={openedFromShare}
             />
           </div>
         </section>
@@ -323,7 +343,13 @@ function Settings() {
   );
 }
 
-function TimerPanel({ app }: { app: AppController }) {
+function TimerPanel({
+  app,
+  onPreviewSoundscape,
+}: {
+  app: AppController;
+  onPreviewSoundscape: () => void;
+}) {
   const { state, updateDraft, updatePrefs } = app;
   if (!state) return null;
   const { draft, prefs } = state;
@@ -382,6 +408,15 @@ function TimerPanel({ app }: { app: AppController }) {
         config={draft}
         precision={prefs.backgroundPrecision}
         onApply={(backgroundPrecision) => updatePrefs({ ...prefs, backgroundPrecision })}
+      />
+      <SoundscapePreferences
+        prefs={prefs}
+        live={
+          prefs.backgroundPrecision === 'precise' &&
+          (app.display?.phase === 'running' || app.display?.phase === 'transitioning')
+        }
+        onChange={updatePrefs}
+        onPreview={onPreviewSoundscape}
       />
       <label class="check-line">
         <input
@@ -734,7 +769,7 @@ function SoundsPanel({
   sounds: Array<{ id: string; name: string; builtin?: boolean }>;
   uploadError: string | null;
   onPreview: (soundId: string) => void;
-  onPreviewVoice: (phrase: string) => void;
+  onPreviewVoice: () => void;
   onUpload: (file: File) => void;
   onDeleteSound: (soundId: string) => void;
 }) {
@@ -774,13 +809,15 @@ function SoundsPanel({
         />
         Speak announcements after the sound
       </label>
+      <SpeechPreferences
+        prefs={state.prefs}
+        onChange={app.updatePrefs}
+        onPreview={onPreviewVoice}
+      />
       <p class="hint">
-        Spoken reminders need an English voice installed on this computer. Each event below can play
-        its sound, speak, or both. Pause and resume stay quiet until you turn them on.
+        Each event below can play its sound, speak, or both. Pause and resume stay quiet until you
+        turn them on.
       </p>
-      <button type="button" onClick={() => onPreviewVoice('Five minutes remaining.')}>
-        Preview voice
-      </button>
       <EventSound
         id="session-start-sound"
         legend="Session started"
@@ -910,12 +947,14 @@ function PresetsPanel({
   onPresetName,
   onAskDelete,
   sessionActive,
+  initialCode,
 }: {
   app: AppController;
   presetName: string;
   onPresetName: (name: string) => void;
   onAskDelete: (presetId: string) => void;
   sessionActive: boolean;
+  initialCode: string | null;
 }) {
   const { state, dispatch } = app;
   const nameRef = useRef<HTMLInputElement>(null);
@@ -955,6 +994,22 @@ function PresetsPanel({
       >
         Add as a new preset
       </button>
+      <PresetImport
+        existingNames={state.presets.map((preset) => preset.name)}
+        initialCode={initialCode}
+        onSave={async (wire) => {
+          const before = new Set(state.presets.map((preset) => preset.id));
+          const response = await dispatch({ type: 'IMPORT_PRESET', payload: wire });
+          if (!response.ok || !response.state) {
+            return {
+              error: response.error ?? 'This preset could not be imported.',
+              savedName: null,
+            };
+          }
+          const added = response.state.presets.find((preset) => !before.has(preset.id));
+          return { error: null, savedName: added?.name ?? null };
+        }}
+      />
       {state.presets.map((preset) => (
         <article class="preset" key={preset.id}>
           <h2>{preset.name}</h2>
@@ -995,6 +1050,7 @@ function PresetsPanel({
               </button>
             ) : null}
           </div>
+          <PresetShareButtons preset={preset} />
         </article>
       ))}
       <h2>Built-in presets</h2>

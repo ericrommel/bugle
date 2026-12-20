@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process';
-import { rm } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 
-const archive = 'bugle-1.0.0.zip';
+const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+const archive = `bugle-${pkg.version}.zip`;
 await rm(archive, { force: true });
 
 await new Promise((resolve, reject) => {

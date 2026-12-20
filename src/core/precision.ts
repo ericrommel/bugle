@@ -57,8 +57,8 @@ export function precisionNotice(
       shortestMs,
       message:
         precision === 'precise'
-          ? `Precise mode is on. This timer has a moment of ${length}, so a delay of about 30 seconds would matter.`
-          : `Turn on Precise mode for this timer. Its shortest moment is ${length}, and Battery saver can deliver that about 30 seconds late after a Chrome Web Store install.`,
+          ? `Precise mode is on. It keeps short alerts closer to on time. This timer's shortest moment is ${length}.`
+          : `Precise mode fits this timer. Its shortest moment is ${length}, and Battery saver can deliver that late.`,
       actionLabel: precision === 'precise' ? null : 'Use Precise mode',
     };
   }
@@ -67,8 +67,8 @@ export function precisionNotice(
     shortestMs,
     message:
       precision === 'saver'
-        ? `Battery saver is on. This timer's shortest moment is ${length}, so an alert about 30 seconds late would still be close.`
-        : `Battery saver fits this timer. Its shortest moment is ${length}, so sounding about 30 seconds late would still be close.`,
+        ? `Battery saver is on. This timer's shortest moment is ${length}, so a late alarm would still be close.`
+        : `Battery saver fits this timer. Its shortest moment is ${length}, so a late alarm would still be close.`,
     actionLabel: precision === 'saver' ? null : 'Use Battery saver',
   };
 }

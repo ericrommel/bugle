@@ -51,7 +51,7 @@ Mark each item pass or fail, and note the Chrome version and operating system.
 
 ## Alerts you can hear
 
-Use a 1-minute session so the wait stays short. Turn on speech for one rule if an English voice is installed.
+Use a 1-minute session so the wait stays short. Turn on speech for one rule if a voice for the selected language is installed.
 
 - [ ] Percent: on a 1-minute session, the 50% alert plays near 0:30 and speech says "30 seconds remaining."
 - [ ] Time remaining: 10 seconds remaining plays near 0:10.
@@ -79,6 +79,7 @@ Use a 1-minute session so the wait stays short. Turn on speech for one rule if a
 - [ ] With Gaming session selected, change the session length. The fields stay editable, the preset line still says Gaming session, and the new length is still there after you reopen the popup.
 - [ ] Choose Custom setup, change the length again, and confirm Gaming session still has the previous length.
 - [ ] Reset built-in presets and confirm Gaming session is 60 minutes again. A preset you created is unchanged. A built-in you already deleted stays deleted. Keep cancels the reset.
+- [ ] On Settings, then Presets, press Share on a preset. The page says Copied! Paste that code into Import a preset, preview it, and save it. The new preset has the same lengths. If the name already exists, the new one ends with (Imported). Open the copied link in a new tab and confirm the preview appears, and that the preset is not saved until you press Save.
 - [ ] While a session is running, switch among sun, moon, and system. The screen changes immediately and the clock keeps its current time.
 - [ ] Start a session, change the length, and confirm the fields stay editable and the clock does not jump. Start stays unavailable until you stop. Stop, then Start, and confirm the new length is what runs.
 - [ ] Start a session, change the length, press Restart, and confirm the clock returns to the length that session started with.
@@ -91,4 +92,61 @@ Use a 1-minute session so the wait stays short. Turn on speech for one rule if a
 
 ## What this list does not prove
 
-A pass on one machine does not promise audio on every machine. Muted output, Bluetooth devices, Do Not Disturb, and Chrome's site and app notification settings can hide sound. Battery saver mode on a packed install can delay alerts by about 30 seconds. Record which timing mode you used.
+A pass on one machine does not promise audio on every machine. Muted output, Bluetooth devices, Do Not Disturb, and Chrome's notification settings can hide sound. Hearing a chime is a different check from the playback record used by the automated tests. That record only says the audio component accepted, finished, failed, or gave up on a request. Record the Chrome version, the operating system, Precise or Battery saver, and whether the extension was unpacked or installed from a package.
+
+## Packed extension
+
+Playwright loads Bugle unpacked, with `--load-extension`. That is not the same as a Chrome Web Store install. Current Chrome alarm documentation says an alarm fires at most once a second and may be delayed by an arbitrary amount. It does not publish a separate packed-extension number. Older Chrome material described a roughly 30-second clamp for packed alarms and an exemption for unpacked loads. Do not treat that historical figure as a measurement of this build.
+
+A side-loaded `.crx` is often rejected by current Chrome. This repository does not automate a store-installed package. Use this procedure on a machine where you can install the package the way a user will, or load `dist/` only as a development comparison and label it unpacked.
+
+1. Build with `npm run package`. The zip is `bugle-<version>.zip` in the project root. For a store test, upload that zip to the developer dashboard and install it from the store, or from a trusted tester release. Write down the version.
+2. In Settings, Timer, note whether Precise mode or Battery saver is on.
+3. Start a 20-second session with split off and speech on. Write the clock time when you press Start, when you hear the end, and what the toolbar badge shows. The end should be close to 20 seconds in Precise mode. In Battery saver, write the delay you actually heard. Do not fill in an expected delay from this document.
+4. Repeat with a 2-minute session that has a 10-second warning. Note when the warning was scheduled and when you heard it. The spoken line should match the time still left, not the scheduled "10 seconds" if it was late.
+5. Start Gaming session, skip once, and listen for the 5-second break. In Precise mode the count should follow the clock. In Battery saver, write whether any digits were late, skipped, or spoken together.
+6. Start a 10-minute session, close the popup, and check the badge after a minute. It should have moved. Write the badge text and the popup clock if you open it.
+7. Leave a 1-minute session running, quit Chrome, and open it again after the minute. The status should be Completed. You should not hear every missed alert. With the sleep notification on, one notice can say the session ended.
+8. Repeat one short session in the other timing mode.
+
+Compare the notes. A difference between unpacked and store-installed copies is a result only if you ran both and wrote both down.
+
+## Announcement language
+
+These need a machine with the voices installed. The automated test only checks that the choice is saved.
+
+- [ ] Settings, Sounds: English, Spanish, and Portuguese (Brazil) are radios. Preview voice speaks the sample for the selected language.
+- [ ] Choose Spanish, reload Settings, and confirm Spanish is still selected. Repeat for Portuguese (Brazil).
+- [ ] With speech on, a short session speaks the start and the end in the selected language. The buttons and headings stay in English.
+- [ ] Remove or rename the saved voice if you can, or pick Automatic on a machine without that voice. The alert sound still plays. Bugle uses another matching voice when one is installed.
+- [ ] Turn speech off. The alert sound still plays and nothing is spoken.
+- [ ] Settings, Timer, Focus sound: Silent keepalive is selected. Choose Brown noise, set the volume near 25 percent, and press Preview. Pink noise is a different sound. At 0 percent the preview is the quiet tone again.
+- [ ] Start a short Precise session with brown noise. The noise plays, pauses with the timer, and stops when the session ends. An alert or spoken line lowers the noise and then brings it back. Battery saver does not play it.
+
+## Daily acceptance
+
+Run this before asking someone to use a build every day. Mark each line pass, fail, or not run. Lines that need ears, sleep, another application, or a store install cannot be closed by the unit tests.
+
+| Check                                                              | Where it can be closed                                   | Needs a person                                                 |
+| ------------------------------------------------------------------ | -------------------------------------------------------- | -------------------------------------------------------------- |
+| 10-second timer, popup closed, one end sound, badge Done           | Playwright starts a short session; you confirm the sound | Speaker                                                        |
+| Several alerts in one minute, no doubled chime                     | Unit tests; you listen                                   | Speaker                                                        |
+| 30-minute session left running with the popup closed               | Manual                                                   | Time and speaker                                               |
+| Two equal intervals and a short break                              | Playwright sees the break text; you listen to the count  | Speaker for the digits                                         |
+| Two unequal intervals, such as 20 seconds and 40 seconds           | Unit tests and the intervals screen                      | Start it once by hand                                          |
+| Break set to 0, 5 seconds, and 10 seconds                          | Unit tests; listen to 5 seconds in Precise mode          | Speaker                                                        |
+| Popup closed, another Chrome window, Chrome minimized              | Manual                                                   | Desktop                                                        |
+| Fullscreen video or game, end sound still plays                    | Manual                                                   | Desktop and speaker                                            |
+| Another desktop application in front                               | Manual                                                   | Desktop and speaker                                            |
+| Spoken English, Spanish, and Portuguese lines                      | Unit tests for the words; you confirm the voice          | Installed voices and speaker                                   |
+| Your own short sound file on one alert                             | Manual                                                   | A file and speaker                                             |
+| Pause, resume, skip, stop, restart                                 | Playwright drives the controls                           | Ears if sounds are on                                          |
+| Quit Chrome and open it again during a session                     | Manual                                                   | Browser restart                                                |
+| Sleep the computer during a session, then wake it                  | Manual                                                   | The device                                                     |
+| Precise mode and Battery saver, each with a short and a long timer | Unit tests for the policy; you time what you hear        | Both modes, and a packed install if you are checking the store |
+| Brown or pink focus noise pauses, ducks for an alert, and stops    | Unit tests for the choice and the gain                   | Speaker, Precise mode                                          |
+| Toolbar badge while the window is closed                           | Playwright reads the badge text                          | You can still look at the icon                                 |
+
+## What was not verified in automation
+
+The Playwright suite loads an unpacked extension in headed Chromium. It checks timer state, settings, the badge, an offscreen document, and a local playback record. It does not prove that sound left the speakers. It does not install a packed or store copy. It does not minimize the OS window, play a fullscreen game, sleep the machine, or switch the output device. Those rows stay in the table above.

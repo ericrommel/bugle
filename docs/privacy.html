@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Privacy Policy for Bugle</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --paper: #f2f3f5;
+        --ink: #1b1e22;
+        --muted: #4b5160;
+        --line: #d5d8de;
+        font-family: ui-sans-serif, 'Segoe UI', sans-serif;
+        line-height: 1.55;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --paper: #131518;
+          --ink: #e7eaee;
+          --muted: #b7bec7;
+          --line: #3a3f47;
+        }
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+      }
+      main {
+        max-width: 40rem;
+        margin: 0 auto;
+        padding: 2.5rem 1.25rem 4rem;
+      }
+      h1 {
+        margin: 0 0 0.25rem;
+        font-size: 1.8rem;
+        letter-spacing: -0.03em;
+      }
+      h2 {
+        margin: 2rem 0 0.5rem;
+        font-size: 1.15rem;
+      }
+      p,
+      li {
+        font-size: 1rem;
+      }
+      .updated {
+        margin: 0 0 1.25rem;
+        color: var(--muted);
+      }
+      a {
+        color: inherit;
+      }
+      code {
+        font-family: ui-monospace, 'Cascadia Mono', monospace;
+        font-size: 0.92em;
+      }
+      address {
+        font-style: normal;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Privacy Policy for Bugle</h1>
+      <p class="updated">Last updated: 2026-12-20</p>
+      <p>
+        Bugle is a timer that runs in Chrome. It keeps your setups and the running session on your
+        device. It does not collect personal data, browsing history, or page contents. It does not
+        send data to the developer or to any other server.
+      </p>
+
+      <h2>What stays on your device</h2>
+      <p>Bugle stores:</p>
+      <ul>
+        <li>
+          Timer setups you create, including names, durations, intervals, alert rules, and sound
+          choices.
+        </li>
+        <li>Built-in presets you have edited, duplicated, or deleted.</li>
+        <li>
+          The active session, so the timer can continue after the popup closes or Chrome restarts.
+        </li>
+        <li>
+          Display choices such as theme, notification options, precise or battery-saver timing,
+          announcement language, and an optional voice name.
+        </li>
+        <li>
+          Audio files you choose to add, up to eight files and 1.5 MB each. Those files are stored
+          in a local database in the extension, separate from the timer data. The extension does not
+          request unlimited storage. A missing file is not uploaded anywhere. The timer falls back
+          to a built-in chime.
+        </li>
+        <li>
+          A short local note of the latest playback request, so a failed alert can be retried on
+          this device. That note is not analytics and is not sent anywhere.
+        </li>
+      </ul>
+      <p>
+        Timer data and the playback note are stored by Chrome for this extension only, on this
+        device. The extension does not use <code>chrome.storage.sync</code>, so the data is not
+        copied to a Google account by Bugle.
+      </p>
+      <p>
+        A light or dark appearance is also copied into the extension page's own storage, under the
+        key <code>splittimer-theme</code>, so the screen can match before the timer data loads. That
+        copy stays on this device. Choosing the system appearance removes it.
+      </p>
+      <p>
+        Spoken alerts use a voice installed on the computer. You can choose English, Spanish, or
+        Brazilian Portuguese, and a voice from that computer. The words are generated locally. They
+        are not sent to a speech service. If no matching voice is available, Bugle plays the alert
+        sound without speech.
+      </p>
+      <p>
+        Brown noise and pink noise, when you choose them in Precise mode, are generated in the
+        extension while the timer runs. They are not downloaded and they are not saved as audio
+        files.
+      </p>
+
+      <h2>What the extension can see</h2>
+      <p>
+        Bugle does not read the web pages you visit. It does not ask for access to your browsing
+        history, cookies, bookmarks, or accounts. It does not include analytics.
+      </p>
+      <p>
+        Chrome itself must be running for the timer to play sounds. That requirement does not give
+        Bugle the contents of your tabs.
+      </p>
+
+      <h2>How the data is used</h2>
+      <p>
+        Saved setups exist so you can start the same timer again. The active session exists so
+        closing the popup does not reset the countdown and so alerts are not played twice. Audio
+        files exist so a rule can play a sound you supplied.
+      </p>
+
+      <h2>Third-party services</h2>
+      <p>Bugle does not use third-party services, advertising, or crash reporting.</p>
+
+      <h2>Sharing</h2>
+      <p>
+        Bugle does not sell, rent, or share data with third parties. The developer does not receive
+        a copy of your timers or audio files.
+      </p>
+      <p>
+        If you press Share on a preset, Bugle builds a code on this device. It does not upload that
+        code. The code leaves the device only when you copy it and paste or send it yourself. The
+        code contains the preset name, the session length, the interval names and lengths, the
+        break, and the alert rules. It does not contain theme, focus sound, or speech choices, and
+        it does not contain audio files you added. Those sounds become built-in sounds when the code
+        is imported.
+      </p>
+
+      <h2>How long it is kept, and how to remove it</h2>
+      <p>
+        Data remains until you change it, delete a preset or a custom sound, reset a built-in
+        preset, or remove the extension. Removing Bugle from Chrome deletes the extension's local
+        storage, including custom sounds, the theme copy, and the active session.
+      </p>
+      <p>There is no account to delete and no server copy to erase.</p>
+
+      <h2>Changes to this policy</h2>
+      <p>
+        If a later version stores or transmits data differently, this policy will be updated before
+        that version is published, and the store listing will point at the updated text. Version
+        1.1.0 matches the behavior described above.
+      </p>
+
+      <h2>Contact</h2>
+      <address>
+        Eric Dantas,
+        <a href="mailto:ericrommel@gmail.com">ericrommel@gmail.com</a>
+      </address>
+    </main>
+  </body>
+</html>

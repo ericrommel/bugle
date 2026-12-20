@@ -1,10 +1,11 @@
 {
   "manifest_version": 3,
-  "name": "Bugle",
-  "version": "1.0.0",
-  "description": "Audio-first session and interval timer that keeps running after you close the popup.",
+  "name": "Bugle — Audio Interval Timer & ADHD Focus Clock",
+  "short_name": "Bugle",
+  "version": "1.1.0",
+  "description": "Hear spoken interval alerts for ADHD focus, study, presentations, and shared screen time. Private, offline, and no account.",
   "minimum_chrome_version": "120",
-  "permissions": ["storage", "alarms", "offscreen", "notifications", "unlimitedStorage"],
+  "permissions": ["storage", "alarms", "offscreen", "notifications"],
   "background": {
     "service_worker": "background.js",
     "type": "module"

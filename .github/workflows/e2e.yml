@@ -1,0 +1,97 @@
+name: Playwright
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'badges/**'
+  pull_request:
+
+permissions:
+  actions: write
+  contents: write
+
+jobs:
+  playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Production build
+        run: npm run build
+
+      - name: Install zip
+        run: sudo apt-get update && sudo apt-get install -y zip
+
+      - name: Package the extension
+        run: node scripts/package-extension.mjs
+
+      - name: Upload the extension package
+        uses: actions/upload-artifact@v4
+        with:
+          name: bugle-package
+          path: bugle-*.zip
+          if-no-files-found: error
+
+      # Package the production build first. Coverage instrumentation then replaces dist,
+      # and Playwright measures that unpacked extension.
+      - name: Rebuild with coverage instrumentation
+        env:
+          COVERAGE: '1'
+        run: npx vite build
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: End-to-end tests
+        env:
+          COVERAGE: '1'
+        run: xvfb-run --auto-servernum npx playwright test
+
+      - name: Upload Playwright results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: |
+            test-results
+            playwright-report
+          if-no-files-found: ignore
+
+      - name: Write the Playwright coverage badge
+        if: success()
+        run: node scripts/coverage-badge.mjs e2e-coverage/coverage-summary.json badges/coverage-e2e.svg "playwright coverage"
+
+      - name: Publish the Playwright coverage badge
+        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add badges/coverage-e2e.svg
+          if git diff --cached --quiet; then
+            echo "Playwright coverage badge is unchanged."
+            exit 0
+          fi
+          HUSKY=0 git commit -m "Update Playwright coverage badge [skip ci]"
+          for attempt in 1 2 3; do
+            if git pull --rebase origin main && git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "Push attempt ${attempt} did not land. Retrying."
+            sleep $((attempt * 2))
+          done
+          exit 1

@@ -1,4 +1,4 @@
-import type { Action, AppState } from '../core';
+import type { Action, AppState, KeepaliveSound, SpeechLanguage } from '../core';
 
 export interface ClientResponse {
   ok: boolean;
@@ -21,13 +21,24 @@ export interface ArmMessage {
   deadlineAt: number | null;
   keepalive: boolean;
   sessionId: string | null;
+  keepaliveSound: KeepaliveSound;
+  keepaliveVolume: number;
 }
 
 export interface PlayMessage {
   type: 'PLAY';
+  id: string;
   sounds: string[];
   voice: string | null;
   volume: number;
+  speechLanguage: SpeechLanguage;
+  speechVoiceURI: string;
+}
+
+export interface PlaybackMessage {
+  type: 'PLAYBACK';
+  id: string;
+  status: 'accepted' | 'completed' | 'failed' | 'interrupted';
 }
 
 export interface SilenceMessage {
@@ -52,6 +63,7 @@ const ACTION_TYPES = [
   'SAVE_PRESET',
   'UPDATE_PRESET',
   'DUPLICATE_PRESET',
+  'IMPORT_PRESET',
   'DELETE_PRESET',
   'RESET_BUILTIN',
   'RESET_BUILTINS',
@@ -76,4 +88,17 @@ export function isClientRequest(value: unknown): value is ClientRequest {
 
 export function isTickMessage(value: unknown): value is TickMessage {
   return Boolean(value && typeof value === 'object' && 'type' in value && value.type === 'TICK');
+}
+
+export function isPlaybackMessage(value: unknown): value is PlaybackMessage {
+  if (!value || typeof value !== 'object' || !('type' in value)) return false;
+  if (value.type !== 'PLAYBACK') return false;
+  const message = value as Partial<PlaybackMessage>;
+  return (
+    typeof message.id === 'string' &&
+    (message.status === 'accepted' ||
+      message.status === 'completed' ||
+      message.status === 'failed' ||
+      message.status === 'interrupted')
+  );
 }

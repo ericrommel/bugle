@@ -1,4 +1,5 @@
 import { clone } from './clone';
+import { DEFAULT_KEEPALIVE_VOLUME } from './keepalive';
 import { createId } from './id';
 import { materializeEqual } from './intervals';
 import type {
@@ -48,6 +49,10 @@ export function defaultPreferences(): Preferences {
     notificationsEnabled: true,
     notifyOnEveryAlert: false,
     backgroundPrecision: 'precise',
+    keepaliveSound: 'silent',
+    keepaliveVolume: DEFAULT_KEEPALIVE_VOLUME,
+    speechLanguage: 'en',
+    speechVoiceURI: '',
   };
 }
 
