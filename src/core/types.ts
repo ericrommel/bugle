@@ -1,3 +1,4 @@
+import type { VoicePreset } from './voice-presets';
 export const STATE_VERSION = 1 as const;
 
 export const SOUND_IDS = [
@@ -9,6 +10,18 @@ export const SOUND_IDS = [
   'success',
   'pop',
   'knock',
+  'bugle-start',
+  'bugle-interval',
+  'bugle-break',
+  'bugle-lastmin',
+  'bugle-done',
+  'bugle-skip',
+  'bugle-checkpoint',
+  'army-start',
+  'army-interval',
+  'army-break',
+  'army-lastmin',
+  'army-done',
   'none',
 ] as const;
 
@@ -21,6 +34,9 @@ export type AlertScope = 'every_interval' | 'interval' | 'session';
 export type IntervalMode = 'equal' | 'manual';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
+
+/** How the Bugle calls sound. Gentle is softer and rounder; Bright has more edge. */
+export type BugleTone = 'gentle' | 'bright';
 
 export type BackgroundPrecision = 'precise' | 'saver';
 
@@ -123,8 +139,16 @@ export interface Preferences {
   keepaliveVolume: number;
   /** Language of spoken announcements. Existing installs default to English. */
   speechLanguage: SpeechLanguage;
-  /** Empty string picks the first compatible voice installed on this computer. */
-  speechVoiceURI: string;
+  /** Woman or Man. Each language picks its own installed voice for that choice. */
+  speechVoice: VoicePreset;
+  /** Newest changelog version the person has opened on the What's New screen. */
+  whatsNewSeen: string;
+  /** Tone for every Bugle call. One setting shared by the popup, the setup view, and Settings. */
+  bugleTone: BugleTone;
+  /** Which army's calls the Army calls set plays. "auto" follows `speechLanguage`. */
+  armyVariant: 'auto' | SpeechLanguage;
+  /** Army calls only: play the end-of-day call (Taps, Silêncio, Silencio) in place of Done. */
+  armyEndOfDay: boolean;
 }
 
 export interface CustomSoundMeta {
@@ -173,6 +197,11 @@ export interface AppState {
   session: ActiveSession | null;
   prefs: Preferences;
   customSounds: CustomSoundMeta[];
+  /**
+   * True once saved setups that still used the old chime defaults were moved to
+   * Bugle calls. Runs one time per install; setups changed by hand are left alone.
+   */
+  bugleCallsMigrated: boolean;
 }
 
 export interface Occurrence {
@@ -232,6 +261,8 @@ export interface BadgeEffect {
   text: string;
   title: string;
   color: string;
+  textColor: string;
+  status: string;
 }
 
 export type Effect = PlayEffect | NotifyEffect | SilenceEffect | ArmEffect | BadgeEffect;
@@ -256,7 +287,9 @@ export type Action =
   | { type: 'RESUME' }
   | { type: 'CANCEL' }
   | { type: 'RESTART' }
-  | { type: 'SKIP' };
+  | { type: 'SKIP' }
+  /** Move to this much work time into the session. Alerts on the way are not played. */
+  | { type: 'SEEK'; workMs: number };
 
 export interface ReduceResult {
   state: AppState;

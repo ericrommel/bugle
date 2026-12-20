@@ -13,8 +13,8 @@ export function ResetPresets({ onReset }: { onReset: () => void }) {
 
   return (
     <>
-      <button type="button" onClick={() => dialogRef.current?.showModal()}>
-        Reset built-in presets
+      <button type="button" class="danger-outline" onClick={() => dialogRef.current?.showModal()}>
+        Reset all built-in presets…
       </button>
       <dialog
         ref={dialogRef}
@@ -25,12 +25,12 @@ export function ResetPresets({ onReset }: { onReset: () => void }) {
         <h2 id="reset-presets-title">Reset built-in presets?</h2>
         <form method="dialog">
           <p>
-            Built-in presets go back to their original lengths, alerts, and sounds. Presets you
-            created stay. A timer that is already running keeps the setup it started with.
+            Built-in presets go back to their original settings. Your own presets stay. A running
+            timer is not affected.
           </p>
           <div class="row">
             <button type="submit" value="cancel" autofocus>
-              Keep
+              Cancel
             </button>
             <button type="submit" class="danger" value="confirm">
               Reset

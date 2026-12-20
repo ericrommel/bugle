@@ -1,33 +1,36 @@
 # Bugle manual testing checklist
 
-Use this after `npm run build`, with `dist/` loaded as an unpacked extension in Chrome 120 or newer. Automated tests cover the timer math, the popup, quick controls, the toolbar badge, and the settings page, including theme, preset edits, and reset. This list is the part that needs ears, a real toolbar, and a real desktop.
+Use this after `npm run build`, with `dist/` loaded as an unpacked extension in Chrome 120 or newer. Automated tests cover the timer math, the popup quick view and setup view, the toolbar badge, and the settings page, including theme, preset edits, and reset. This list is the part that needs ears, a real toolbar, and a real desktop.
 
 Mark each item pass or fail, and note the Chrome version and operating system.
 
 ## Setup
 
-- [ ] The toolbar shows the Bugle icon at the correct size.
-- [ ] The icon opens quick controls: the Gaming session name, Ready, a countdown, Start, Pause, Stop, Restart, and Change setup. Start is available. Pause, Stop, and Restart wait until a session exists. Change setup shows the preset list and the session length in that same window. Quick controls returns to the smaller controls. No second window opens.
-- [ ] From quick controls, start a short session. The controls close. Open the icon again. Pause freezes the clock, Resume continues it, and Stop finishes it. Restart runs the setup that session started with.
+- [ ] The toolbar shows the gold bugle (coil and bell) on a dark square, sharp at normal and high-DPI sizes. The badge does not cover the bell.
+- [ ] The icon opens the quick view: a large centered timer, "Gaming session ▾" under it, and one brass Start button. Skip, Restart, and Stop are hidden until a session runs. Clicking the setup name opens the setup view in the same window, with the back arrow, Setup, and a gear. The back arrow returns to the quick view. No second window opens.
+- [ ] From the quick view, start a short session. The window closes. Open the icon again. The timer is brass, a thin progress bar shows, and the button says Pause.
+- [ ] Drag the progress bar forward past the halfway point: nothing plays, the timer jumps, and the halfway alert never plays. Alerts after the new spot still play. Drag back before halfway: the halfway alert plays again when reached. Focus the bar and use the arrow keys, Home and End: End stops one second before the end. Moving a paused session keeps it paused. Pause turns it into Resume and greys the timer. Stop finishes the session. Restart runs the setup that session started with.
+- [ ] In the setup view while a session runs, a slim strip under the header shows the time left and the state. Clicking it returns to the quick view. The footer says "Changes apply the next time you start" instead of the Start button.
+- [ ] Preset ⋯ menu: Share copies a code, Duplicate adds a copy, Delete and Reset built-in presets each ask inside the popup first (no browser dialog).
 - [ ] Settings opens in a browser tab and shows Timer, Intervals, Alerts, Sounds, and Presets.
-- [ ] The popup and Settings show sun, moon, and system buttons in the top bar. Sun and moon pin the appearance. The system button follows the computer. Quick controls use that same appearance.
-- [ ] Keyboard: Tab reaches the quick controls and the popup controls. Space starts and pauses when focus is not in a field. On Settings, arrow keys move across the tabs when the browser does not do that itself.
+- [ ] The quick view header's theme toggle cycles System, Light, Dark, and its tooltip says the current one. Settings shows sun, moon, and system buttons. Changing either updates the other.
+- [ ] Keyboard: Tab reaches every popup control, each with a visible brass focus ring. Space starts and pauses when focus is not in a field. On Settings, arrow keys move across the tabs when the browser does not do that itself.
 
 ## A simple session
 
 - [ ] Set 0 hours, 0 minutes, 10 seconds, leave split off, and start from the popup. The window closes. Open the icon. The status is Running and the clock counts down. You hear the session-started sound. With speech on, it says "Session started" and the length. Starting from Settings leaves that tab open.
 - [ ] Turn off Play sounds and start again. You hear speech only when speech is on. Turn off speech and leave Play sounds on. You hear the sound only. With both off, Start is silent.
 - [ ] Restart plays the session-started announcement again.
-- [ ] The toolbar badge shows the remaining time and keeps changing after the window closes. The tooltip shows the full time.
+- [ ] The toolbar badge shows whole minutes left in brass and keeps changing after the window closes. It turns copper in the final minute. The tooltip reads "Bugle · 18:42 left · Running" and updates about once a minute, not every second.
 - [ ] With Gaming session selected, the popup says Precise mode is on and does not offer a switch.
 - [ ] Switch to Professional task. The notice offers Use Battery saver. After choosing it, the notice says Battery saver is on.
 - [ ] Set a 1-minute session while Battery saver is on. The notice offers Use Precise mode.
-- [ ] Pause. The status is Paused, the badge says Hold, and the clock stops. You do not hear an alert or speech. An announcement that was still playing stops.
+- [ ] Pause. The status is Paused, the badge turns grey, the tooltip says "Bugle · Paused", and the clock stops. You do not hear an alert or speech. An announcement that was still playing stops.
 - [ ] Resume stays quiet. In Settings, under Sounds, turn on Session paused and Session resumed, start again, and hear only the parts you enabled.
 - [ ] Wait several seconds, resume, and confirm the remaining time did not drop during the pause.
 - [ ] Restart returns the clock to the original length and status Running.
-- [ ] Stop finishes the session. The status is Completed, the badge says Done, and speech says "Session completed."
-- [ ] Let a 10-second session finish. The session-finished sound plays once, the status becomes Completed, and the badge says Done. About 5 minutes later the badge is clear. A session that ended while Chrome was quit, more than 5 minutes before you reopen it, does not show Done.
+- [ ] Stop finishes the session. The status says ✓ Session done, the badge says Done, and speech says "Session completed."
+- [ ] Let a 10-second session finish. The session-finished sound plays once, the status becomes ✓ Session done, and the badge says Done. About 5 minutes later the badge is clear. A session that ended while Chrome was quit, more than 5 minutes before you reopen it, does not show Done.
 
 ## Popup closed and other windows
 
@@ -36,7 +39,7 @@ Mark each item pass or fail, and note the Chrome version and operating system.
 - [ ] Switch to another Chrome window and confirm the same.
 - [ ] Minimize Chrome and confirm the alert still plays while another desktop app is in front.
 - [ ] Start a short session, open a full-screen video or game, and confirm the end sound plays without leaving full screen.
-- [ ] Pause with Alt+Shift+S while the popup is closed. The badge says Hold. Press the shortcut again and the countdown continues.
+- [ ] Pause with Alt+Shift+S while the popup is closed. The badge turns grey. Press the shortcut again and the countdown continues.
 
 ## Intervals and breaks
 
@@ -48,6 +51,30 @@ Mark each item pass or fail, and note the Chrome version and operating system.
 - [ ] Build two custom intervals, 20 seconds and 40 seconds, with the session at 1 minute. Start succeeds.
 - [ ] Change one interval so the totals differ. Start is refused and the message names both totals.
 - [ ] Use this total, or Split equally, and start succeeds.
+
+## Bugle calls
+
+Listen with the volume at a normal level. Each call is about one and a half seconds or less.
+
+- [ ] In Settings, Sounds, every "Bugle call" entry in a sound picker previews with its Preview button: Start rises, Interval is bright, Break falls, Last minute repeats one note three times, Done rises and holds.
+- [ ] Switch Bugle call tone between Gentle and Bright. Each change plays the Interval call in the new tone. Bright sounds edgier.
+- [ ] In the popup header, the bugle pill shows the same tone. Clicking it switches the tone, plays the Interval call, and the timer glows briefly. Settings shows the new tone without a reload.
+- [ ] Choose Chimes as the sound set in the popup. The bugle pill and the Tone control disappear. Choose Bugle calls again and they return.
+- [ ] Start Gaming session: you hear Start. Skip: you hear the Skip call (a quick hop up), not Break. After the break: Interval. Let a short session finish: Done. Skipping the last interval plays Done.
+- [ ] A 50% alert plays the one-note Checkpoint call. With Bright tone and volume at 50%, Skip and Checkpoint follow both.
+- [ ] Add an alert for 1 minute remaining. Switching the set to Bugle calls gives it the Last minute call, and every other built-in alert gets Checkpoint. No chime is left in a Bugle setup.
+
+## Army calls
+
+- [ ] Settings, Sounds: choose Army calls. Army shows "Follows voice language". Hear every call lists six calls for each army; every Preview button plays something.
+- [ ] Português (Brasil) as voice language: Start is Alvorada and ends on a held low C, not on the high G. A new interval is Instrução ou Exercício, a break is Rancho, a 1-minute alert is Revista do Recolher, Done is Retirar.
+- [ ] Español: Start is Diana, a new interval is Llamada, a break is Fajina, a 1-minute alert is Atención (very short), Done is Retreta.
+- [ ] English: Start is Reveille, a new interval is Fatigue Call, a break is Mess Call, a 1-minute alert is First Call, Done is Recall. No moment falls back to a Bugle call.
+- [ ] Turn on Play end-of-day call: a finished session plays Taps (English), Silencio (Español) or Silêncio (Português (Brasil)) instead of Done. Taps holds its long note about 2.4 s. Off by default.
+- [ ] Skip in an Army session plays Bugle's Skip call. Tone and volume apply to Army calls. A call never plays twice for one moment.
+- [ ] With speech on, the call plays first and the voice follows.
+- [ ] With the popup open while a call plays, the timer pulses once. With reduced motion on in the system, it does not.
+- [ ] Volume at 0 silences the calls. A call is never heard twice for one moment.
 
 ## Alerts you can hear
 
@@ -61,8 +88,8 @@ Use a 1-minute session so the wait stays short. Turn on speech for one rule if a
 - [ ] A whole-session rule measures the full session. A 5-second break between intervals does not eat into that timeline.
 - [ ] Two rules at the same moment do not play on top of each other. You get at most two sounds in a row and one spoken line.
 - [ ] The 0% alert and the interval-finished sound do not both blast at once.
-- [ ] With no session, Test sound plays the alert and then says "No session is active." Turn off Play sounds and it speaks only. Turn off speech and it plays only the alert.
-- [ ] Start a session and press Test sound again. The spoken line matches the timer on screen.
+- [ ] With no session, Preview (next to the sound set in the popup) plays the alert and then says "No session is active." Turn off Play sounds and it speaks only. Turn off speech and it plays only the alert.
+- [ ] Start a session and press Preview again. The spoken line matches the timer on screen.
 - [ ] Preview on the Sounds page plays the sound next to that button.
 - [ ] Volume at 0 is silent. Turning Play sounds off is silent. A single rule can have its sound off while others play.
 - [ ] Add a short WAV or MP3 under 1.5 MB, preview it, assign it to a rule, and hear it during a session.
@@ -111,16 +138,23 @@ A side-loaded `.crx` is often rejected by current Chrome. This repository does n
 
 Compare the notes. A difference between unpacked and store-installed copies is a result only if you ran both and wrote both down.
 
+## Alert names and What's new
+
+- [ ] Settings, Alerts: each card is named by what it does (Halfway, 25% left, Last minute, After 10 minutes, Every 15 minutes), with "each interval", "whole session" or the interval's name in a split session. Two identical alerts read "Halfway" and "Halfway (2)".
+- [ ] After an update (or with `whatsNewSeen` cleared in storage), the popup shows "Bugle was updated. See what's new" and Settings shows a dot by What's new. The link opens Settings with the What's New screen open. Closing it removes the reminder in both places. A fresh install shows neither.
+
 ## Announcement language
 
 These need a machine with the voices installed. The automated test only checks that the choice is saved.
 
-- [ ] Settings, Sounds: English, Spanish, and Portuguese (Brazil) are radios. Preview voice speaks the sample for the selected language.
+- [ ] The voice language select appears only in Settings → General and Settings → Sounds, with English, Español, and Português (Brasil). Changing one changes the other. The Settings top bar and the popup setup view have no voice language select. Preview voice speaks the sample for the selected language.
 - [ ] Choose Spanish, reload Settings, and confirm Spanish is still selected. Repeat for Portuguese (Brazil).
 - [ ] With speech on, a short session speaks the start and the end in the selected language. The buttons and headings stay in English.
-- [ ] Remove or rename the saved voice if you can, or pick Automatic on a machine without that voice. The alert sound still plays. Bugle uses another matching voice when one is installed.
+- [ ] Sounds, Voice: Woman and Man. On a Mac with only the built-in voices, Português (Brasil) with Woman says "Speaks with Luciana." and Preview speaks with Luciana, not Eddy. Español with Woman speaks with Mónica.
+- [ ] Choose Man in Português (Brasil) without Felipe installed: the line says no man's voice is installed, that Luciana speaks, and how to add Felipe. Install Felipe, reopen Chrome, and the line says "Speaks with Felipe." On Windows the same with Maria and Daniel.
+- [ ] Novelty voices (Eddy, Grandma, Rocko and the like) and online voices such as "Google português do Brasil" are never used.
 - [ ] Turn speech off. The alert sound still plays and nothing is spoken.
-- [ ] Settings, Timer, Focus sound: Silent keepalive is selected. Choose Brown noise, set the volume near 25 percent, and press Preview. Pink noise is a different sound. At 0 percent the preview is the quiet tone again.
+- [ ] Settings, General, Background sound: Near-silent tone is selected. Choose Brown noise, set the volume near 25 percent, and press Preview. Pink noise is a different sound. At 0 percent the preview is the quiet tone again.
 - [ ] Start a short Precise session with brown noise. The noise plays, pauses with the timer, and stops when the session ends. An alert or spoken line lowers the noise and then brings it back. Battery saver does not play it.
 
 ## Daily acceptance

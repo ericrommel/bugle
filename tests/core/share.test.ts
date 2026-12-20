@@ -57,7 +57,7 @@ describe('share codes', () => {
     expect(work?.name).toBe('Work');
     expect(work?.durationMs).toBe(8 * 60_000);
     expect(ruleForWork?.intervalId).toBe(work?.id);
-    expect(ruleForWork?.soundId).toBe('alarm');
+    expect(ruleForWork?.soundId).toBe('bugle-lastmin');
   });
 
   it('replaces uploaded sounds on export and again on import', async () => {
@@ -76,9 +76,9 @@ describe('share codes', () => {
     expect(json).not.toContain('uploaded-chime');
     const decoded = await decodeShareCode(code);
     if (!decoded.ok) throw new Error(decoded.errors.join(' '));
-    expect(decoded.config.sounds.sessionCompleteSoundId).toBe('success');
+    expect(decoded.config.sounds.sessionCompleteSoundId).toBe('bugle-done');
     expect(decoded.config.rules[0]?.soundId).toBe('chime');
-    expect(quick.config.sounds.sessionCompleteSoundId).toBe('success');
+    expect(quick.config.sounds.sessionCompleteSoundId).toBe('bugle-done');
 
     const handBuilt = await pack({
       ...JSON.parse(json),

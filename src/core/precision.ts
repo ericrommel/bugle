@@ -44,7 +44,7 @@ export function precisionNotice(
     return {
       recommended: precision,
       shortestMs,
-      message: 'Set a session length to see whether Precise mode or Battery saver fits this timer.',
+      message: 'Set a session length to see which mode fits.',
       actionLabel: null,
     };
   }
@@ -57,9 +57,9 @@ export function precisionNotice(
       shortestMs,
       message:
         precision === 'precise'
-          ? `Precise mode is on. It keeps short alerts closer to on time. This timer's shortest moment is ${length}.`
-          : `Precise mode fits this timer. Its shortest moment is ${length}, and Battery saver can deliver that late.`,
-      actionLabel: precision === 'precise' ? null : 'Use Precise mode',
+          ? `Precise is on. Your shortest gap is ${length}, so alerts need exact timing.`
+          : `Precise fits this timer. Your shortest gap is ${length}, and Battery saver can be a few seconds late.`,
+      actionLabel: precision === 'precise' ? null : 'Switch to Precise',
     };
   }
   return {
@@ -67,9 +67,9 @@ export function precisionNotice(
     shortestMs,
     message:
       precision === 'saver'
-        ? `Battery saver is on. This timer's shortest moment is ${length}, so a late alarm would still be close.`
-        : `Battery saver fits this timer. Its shortest moment is ${length}, so a late alarm would still be close.`,
-    actionLabel: precision === 'saver' ? null : 'Use Battery saver',
+        ? `Battery saver is on. Your shortest gap is ${length}, so a few seconds late won't matter.`
+        : `Battery saver fits this timer. Your shortest gap is ${length}.`,
+    actionLabel: precision === 'saver' ? null : 'Switch to Battery saver',
   };
 }
 

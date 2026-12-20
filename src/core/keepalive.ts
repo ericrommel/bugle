@@ -4,7 +4,7 @@ import type { KeepaliveSound } from './types';
 export const DEFAULT_KEEPALIVE_VOLUME = 0.25;
 
 export const KEEPALIVE_SOUNDS: ReadonlyArray<{ id: KeepaliveSound; label: string }> = [
-  { id: 'silent', label: 'Silent keepalive (40 Hz)' },
+  { id: 'silent', label: 'Near-silent tone' },
   { id: 'brown', label: 'Brown noise' },
   { id: 'pink', label: 'Pink noise' },
 ];

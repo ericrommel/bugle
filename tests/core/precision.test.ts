@@ -26,7 +26,7 @@ describe('precision advice', () => {
     expect(shortestMomentMs(presentation!.config)).toBe(minute);
     expect(notice(gaming!.config).recommended).toBe('precise');
     expect(notice(gaming!.config).actionLabel).toBeNull();
-    expect(notice(gaming!.config, 'saver').actionLabel).toBe('Use Precise mode');
+    expect(notice(gaming!.config, 'saver').actionLabel).toBe('Switch to Precise');
     expect(notice(singleConfig(2 * minute, []), 'saver').message).toContain('2 minutes');
   });
 
@@ -38,7 +38,7 @@ describe('precision advice', () => {
     expect(shortestMomentMs(professional!.config)).toBe(15 * minute);
     const advice = notice(professional!.config, 'precise');
     expect(advice.recommended).toBe('saver');
-    expect(advice.actionLabel).toBe('Use Battery saver');
+    expect(advice.actionLabel).toBe('Switch to Battery saver');
     expect(notice(professional!.config, 'saver').actionLabel).toBeNull();
     expect(notice(singleConfig(60 * minute, [])).recommended).toBe('saver');
   });
@@ -74,6 +74,6 @@ describe('precision advice', () => {
       ],
     };
     expect(shortestMomentMs(config)).toBe(30_000);
-    expect(notice(config, 'saver').actionLabel).toBe('Use Precise mode');
+    expect(notice(config, 'saver').actionLabel).toBe('Switch to Precise');
   });
 });

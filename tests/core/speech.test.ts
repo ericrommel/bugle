@@ -5,6 +5,9 @@ import {
   noSessionPhrase,
   reduce,
   rulePhrase,
+  chooseVoice,
+  isNoveltyVoice,
+  presetOfVoice,
   selectVoice,
   sessionEndPhrase,
   sessionPausePhrase,
@@ -104,45 +107,88 @@ describe('spoken languages', () => {
 });
 
 describe('voice selection', () => {
-  const voices = [
-    voice({ voiceURI: 'en-local', lang: 'en-US', localService: true }),
-    voice({ voiceURI: 'es-remote', lang: 'es-ES', localService: false }),
-    voice({ voiceURI: 'pt-pt', lang: 'pt-PT', localService: true }),
-    voice({ voiceURI: 'pt-br-remote', lang: 'pt-BR', localService: false }),
-    voice({ voiceURI: 'pt-br-local', lang: 'pt_BR', localService: true }),
+  const mac = [
+    voice({
+      voiceURI: 'eddy-br',
+      name: 'Eddy (Português (Brasil))',
+      lang: 'pt-BR',
+      localService: true,
+    }),
+    voice({ voiceURI: 'luciana', name: 'Luciana', lang: 'pt-BR', localService: true }),
+    voice({ voiceURI: 'joana', name: 'Joana', lang: 'pt-PT', localService: true }),
+    voice({ voiceURI: 'google-br', name: 'Google português do Brasil', lang: 'pt-BR' }),
+    voice({
+      voiceURI: 'eddy-es',
+      name: 'Eddy (Español (España))',
+      lang: 'es-ES',
+      localService: true,
+    }),
+    voice({ voiceURI: 'monica', name: 'Mónica', lang: 'es-ES', localService: true }),
+    voice({ voiceURI: 'jorge', name: 'Jorge (Enhanced)', lang: 'es-ES', localService: true }),
+    voice({ voiceURI: 'samantha', name: 'Samantha', lang: 'en-US', localService: true }),
+    voice({ voiceURI: 'daniel', name: 'Daniel', lang: 'en-GB', localService: true }),
   ];
 
-  it('keeps a saved voice that still matches the language', () => {
-    expect(selectVoice(voices, 'es', 'es-remote')?.voiceURI).toBe('es-remote');
+  it('never picks a novelty voice over a natural one (the odd "Eddy" voice)', () => {
+    expect(selectVoice(mac, 'pt-BR', 'woman')?.voiceURI).toBe('luciana');
+    expect(selectVoice(mac, 'es', 'woman')?.voiceURI).toBe('monica');
   });
 
-  it('ignores a saved voice from another language and prefers a local match', () => {
-    expect(selectVoice(voices, 'en', 'es-remote')?.voiceURI).toBe('en-local');
+  it('picks the voice of the chosen kind for each language', () => {
+    expect(chooseVoice(mac, 'es', 'man')).toEqual({ voice: mac[6], exact: true });
+    expect(chooseVoice(mac, 'en', 'man')).toEqual({ voice: mac[8], exact: true });
+    expect(chooseVoice(mac, 'en', 'woman')).toEqual({ voice: mac[7], exact: true });
   });
 
-  it('prefers a local Brazilian voice, then any Brazilian voice, then other Portuguese', () => {
-    expect(selectVoice(voices, 'pt-BR', '')?.voiceURI).toBe('pt-br-local');
-    expect(
-      selectVoice(
-        voices.filter((item) => item.voiceURI !== 'pt-br-local'),
-        'pt-BR',
-        '',
-      )?.voiceURI,
-    ).toBe('pt-br-remote');
-    expect(
-      selectVoice(
-        voices.filter((item) => !item.voiceURI.startsWith('pt-br')),
-        'pt-BR',
-        '',
-      )?.voiceURI,
-    ).toBe('pt-pt');
+  it('falls back to the other kind, and says so, when one is not installed', () => {
+    expect(chooseVoice(mac, 'pt-BR', 'man')).toEqual({ voice: mac[1], exact: false });
   });
 
-  it('returns no voice when none match, which leaves the chime to play alone', () => {
-    expect(selectVoice(voices, 'es', 'missing')).toBe(voices[1]);
+  it('matches Windows voice names', () => {
+    const windows = [
+      voice({
+        voiceURI: 'w-maria',
+        name: 'Microsoft Maria - Portuguese (Brazil)',
+        lang: 'pt-BR',
+        localService: true,
+      }),
+      voice({
+        voiceURI: 'w-daniel',
+        name: 'Microsoft Daniel - Portuguese (Brazil)',
+        lang: 'pt-BR',
+        localService: true,
+      }),
+    ];
+    expect(selectVoice(windows, 'pt-BR', 'woman')?.voiceURI).toBe('w-maria');
+    expect(selectVoice(windows, 'pt-BR', 'man')?.voiceURI).toBe('w-daniel');
+  });
+
+  it('uses a novelty voice only when it is the only local voice', () => {
+    expect(selectVoice([mac[0]!], 'pt-BR', 'woman')?.voiceURI).toBe('eddy-br');
+  });
+
+  it('prefers Brazilian voices over other Portuguese when no preset voice is found', () => {
+    const plain = [
+      voice({ voiceURI: 'pt-pt', name: 'Voz PT', lang: 'pt-PT', localService: true }),
+      voice({ voiceURI: 'pt-br', name: 'Voz BR', lang: 'pt_BR', localService: true }),
+    ];
+    expect(selectVoice(plain, 'pt-BR', 'woman')?.voiceURI).toBe('pt-br');
+  });
+
+  it('never uses an online voice, so the text stays on this computer', () => {
+    expect(selectVoice([mac[3]!], 'pt-BR', 'woman')).toBeNull();
+    expect(selectVoice(mac, 'en', 'woman')?.voiceURI).toBe('samantha');
     expect(
-      selectVoice([voice({ voiceURI: 'en-local', lang: 'en-US' })], 'es', 'en-local'),
+      selectVoice([voice({ voiceURI: 'en', lang: 'en-US', localService: true })], 'es', 'woman'),
     ).toBeNull();
+  });
+
+  it('knows which kind a voice is, and spots novelty voices', () => {
+    expect(presetOfVoice('Microsoft Pablo - Spanish (Spain)', 'es')).toBe('man');
+    expect(presetOfVoice('Mónica', 'es')).toBe('woman');
+    expect(presetOfVoice('Avalon', 'en')).toBeNull();
+    expect(isNoveltyVoice('Grandma (Português (Brasil))')).toBe(true);
+    expect(isNoveltyVoice('Luciana')).toBe(false);
   });
 });
 
@@ -154,18 +200,21 @@ describe('saved speech preferences', () => {
     expect(restored.prefs.theme).toBe('dark');
     expect(restored.prefs.backgroundPrecision).toBe('saver');
     expect(restored.prefs.speechLanguage).toBe('en');
-    expect(restored.prefs.speechVoiceURI).toBe('');
+    expect(restored.prefs.speechVoice).toBe('woman');
   });
 
-  it('keeps a known language and drops a voice URI that cannot be stored', () => {
-    const restored = hydrate({
-      prefs: { speechLanguage: 'pt-BR', speechVoiceURI: `  ${'v'.repeat(301)}  ` },
-    });
-    expect(restored.prefs.speechLanguage).toBe('pt-BR');
-    expect(restored.prefs.speechVoiceURI).toBe('');
-    const kept = hydrate({ prefs: { speechLanguage: 'es', speechVoiceURI: ' es-ES ' } });
-    expect(kept.prefs.speechLanguage).toBe('es');
-    expect(kept.prefs.speechVoiceURI).toBe('es-ES');
+  it('turns a voice saved by name into Woman or Man', () => {
+    expect(
+      hydrate({ prefs: { speechLanguage: 'es', speechVoiceURI: 'Jorge' } }).prefs.speechVoice,
+    ).toBe('man');
+    expect(
+      hydrate({ prefs: { speechLanguage: 'pt-BR', speechVoiceURI: 'Luciana' } }).prefs.speechVoice,
+    ).toBe('woman');
+    expect(
+      hydrate({ prefs: { speechLanguage: 'es', speechVoiceURI: 'Eddy' } }).prefs.speechVoice,
+    ).toBe('woman');
+    expect(hydrate({ prefs: { speechVoice: 'man' } }).prefs.speechVoice).toBe('man');
+    expect(hydrate({ prefs: { speechVoice: 'robot' } }).prefs.speechVoice).toBe('woman');
     expect(hydrate({ prefs: { speechLanguage: 'fr' } }).prefs.speechLanguage).toBe('en');
   });
 });

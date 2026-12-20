@@ -8,7 +8,13 @@ interface DurationFieldsProps {
   minimumMs?: number;
   maximumMs?: number;
   onChange: (durationMs: number) => void;
+  /** One row of small fields with units after each (h, m, s). */
+  compact?: boolean;
+  /** Keep the legend for screen readers only, when the row already says what it is. */
+  hideLegend?: boolean;
 }
+
+const UNITS = { hours: 'h', minutes: 'm', seconds: 's' } as const;
 
 export function DurationFields({
   idPrefix,
@@ -17,6 +23,8 @@ export function DurationFields({
   minimumMs,
   maximumMs,
   onChange,
+  compact = false,
+  hideLegend = false,
 }: DurationFieldsProps) {
   const [touched, setTouched] = useState(false);
   const parts = splitHms(valueMs);
@@ -32,6 +40,36 @@ export function DurationFields({
     const nextParts = { ...latest.current, [part]: parsed };
     latest.current = nextParts;
     onChange(durationFromHms(nextParts));
+  }
+
+  if (compact) {
+    return (
+      <fieldset class="section hms-field" onFocusOut={() => setTouched(true)}>
+        <legend class={hideLegend ? 'sr-only' : 'section-title'}>{legend}</legend>
+        <div class="hms-compact">
+          {(['hours', 'minutes', 'seconds'] as const).map((part) => (
+            <label key={part}>
+              <input
+                id={`${idPrefix}-${part}`}
+                type="number"
+                inputMode="numeric"
+                min={0}
+                step={1}
+                value={parts[part]}
+                aria-label={part === 'hours' ? 'Hours' : part === 'minutes' ? 'Minutes' : 'Seconds'}
+                aria-describedby={helpId}
+                aria-invalid={showError ? 'true' : undefined}
+                onInput={(event) => change(part, event.currentTarget.value)}
+              />
+              <span aria-hidden="true">{UNITS[part]}</span>
+            </label>
+          ))}
+          <span id={helpId} class={showError ? 'hint warn' : 'hint'}>
+            {showError ? problem : formatWords(valueMs)}
+          </span>
+        </div>
+      </fieldset>
+    );
   }
 
   return (

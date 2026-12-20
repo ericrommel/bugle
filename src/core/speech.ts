@@ -1,9 +1,15 @@
 import type { SpeechLanguage } from './types';
+import { PRESET_VOICES, isNoveltyVoice, voiceNameMatches, type VoicePreset } from './voice-presets';
 
-export const SPEECH_LANGUAGES: ReadonlyArray<{ id: SpeechLanguage; label: string }> = [
-  { id: 'en', label: 'English' },
-  { id: 'es', label: 'Spanish' },
-  { id: 'pt-BR', label: 'Portuguese (Brazil)' },
+/** `label` is the English name; `endonym` is the language's own name, shown in pickers. */
+export const SPEECH_LANGUAGES: ReadonlyArray<{
+  id: SpeechLanguage;
+  label: string;
+  endonym: string;
+}> = [
+  { id: 'en', label: 'English', endonym: 'English' },
+  { id: 'es', label: 'Spanish', endonym: 'Español' },
+  { id: 'pt-BR', label: 'Portuguese (Brazil)', endonym: 'Português (Brasil)' },
 ];
 
 export interface ListedVoice {
@@ -15,19 +21,12 @@ export interface ListedVoice {
 
 export interface SpeechChoice {
   language: SpeechLanguage;
-  voiceURI: string;
+  voice: VoicePreset;
 }
 
 export function normalizeSpeechLanguage(value: unknown): SpeechLanguage {
   if (value === 'es' || value === 'pt-BR' || value === 'en') return value;
   return 'en';
-}
-
-export function normalizeVoiceURI(value: unknown): string {
-  if (typeof value !== 'string') return '';
-  const trimmed = value.trim();
-  if (!trimmed || trimmed.length > 300) return '';
-  return trimmed;
 }
 
 export function voiceMatchesLanguage(lang: string, language: SpeechLanguage): boolean {
@@ -37,29 +36,51 @@ export function voiceMatchesLanguage(lang: string, language: SpeechLanguage): bo
   return value === 'pt' || value.startsWith('pt-');
 }
 
+/** The voice that will speak, and whether it is the kind (woman or man) that was asked for. */
+export interface VoiceChoice<T> {
+  voice: T | null;
+  exact: boolean;
+}
+
 /**
- * Prefer the saved voice when it is still installed and speaks this language.
- * Otherwise prefer a local voice, and for Brazilian Portuguese a pt-BR voice
- * ahead of a generic Portuguese voice. A missing voice is not an error.
+ * Picks a local voice for the language: the first installed voice on the chosen preset's
+ * list, then one from the other preset, then any other local voice that is not a novelty,
+ * then any local voice. Brazilian Portuguese prefers pt-BR voices over other Portuguese.
+ * Online voices are never used, so the spoken text stays on this computer.
  */
+export function chooseVoice<T extends ListedVoice>(
+  voices: readonly T[],
+  language: SpeechLanguage,
+  preset: VoicePreset,
+): VoiceChoice<T> {
+  const local = voices.filter(
+    (voice) => voice.localService && voiceMatchesLanguage(voice.lang, language),
+  );
+  const byName = (names: readonly string[]) => {
+    for (const name of names) {
+      const found = local.find((voice) => voiceNameMatches(voice.name, name));
+      if (found) return found;
+    }
+    return null;
+  };
+  const exact = byName(PRESET_VOICES[language][preset]);
+  if (exact) return { voice: exact, exact: true };
+  const other = byName(PRESET_VOICES[language][preset === 'woman' ? 'man' : 'woman']);
+  if (other) return { voice: other, exact: false };
+  const ranked = [...local].sort((a, b) => regionRank(a, language) - regionRank(b, language));
+  const plain = ranked.find((voice) => !isNoveltyVoice(voice.name));
+  return { voice: plain ?? ranked[0] ?? null, exact: false };
+}
+
 export function selectVoice<T extends ListedVoice>(
   voices: readonly T[],
   language: SpeechLanguage,
-  voiceURI: string,
+  preset: VoicePreset,
 ): T | null {
-  const compatible = voices.filter((voice) => voiceMatchesLanguage(voice.lang, language));
-  const saved = voiceURI ? compatible.find((voice) => voice.voiceURI === voiceURI) : undefined;
-  if (saved) return saved;
-  if (language === 'pt-BR') {
-    const localBrazilian = compatible.find(
-      (voice) =>
-        voice.localService && voice.lang.toLowerCase().replace(/_/g, '-').startsWith('pt-br'),
-    );
-    if (localBrazilian) return localBrazilian;
-    const brazilian = compatible.find((voice) =>
-      voice.lang.toLowerCase().replace(/_/g, '-').startsWith('pt-br'),
-    );
-    if (brazilian) return brazilian;
-  }
-  return compatible.find((voice) => voice.localService) ?? compatible[0] ?? null;
+  return chooseVoice(voices, language, preset).voice;
+}
+
+function regionRank(voice: ListedVoice, language: SpeechLanguage): number {
+  if (language !== 'pt-BR') return 0;
+  return voice.lang.toLowerCase().replace(/_/g, '-').startsWith('pt-br') ? 0 : 1;
 }

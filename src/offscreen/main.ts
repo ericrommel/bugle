@@ -4,9 +4,16 @@ import {
   normalizeKeepaliveSound,
   normalizeKeepaliveVolume,
 } from '../core/keepalive';
-import { normalizeSpeechLanguage, normalizeVoiceURI } from '../core/speech';
+import { normalizeSpeechLanguage } from '../core/speech';
+import { normalizeVoicePreset } from '../core/voice-presets';
+import { normalizeBugleTone } from '../platform/playback';
 import { loadCustomSound } from '../platform/sound-store';
-import type { ArmMessage, PlaybackMessage, PlayMessage } from '../platform/protocol';
+import type {
+  ArmMessage,
+  CallPlayedMessage,
+  PlaybackMessage,
+  PlayMessage,
+} from '../platform/protocol';
 
 const player = new AlertPlayer();
 let port: chrome.runtime.Port | null = null;
@@ -83,18 +90,22 @@ async function onPortMessage(message: unknown): Promise<void> {
       loadCustomSound,
       {
         language: normalizeSpeechLanguage(play.speechLanguage),
-        voiceURI: normalizeVoiceURI(play.speechVoiceURI),
+        voice: normalizeVoicePreset(play.speechVoice),
       },
       () => reportPlayback(id, 'accepted'),
+      { tone: normalizeBugleTone(play.bugleTone), onSound: announceCall },
     );
     reportPlayback(id, status);
     return;
   }
   if (type === 'PREVIEW') {
-    const preview = message as { soundId?: unknown; volume?: unknown };
+    const preview = message as { soundId?: unknown; volume?: unknown; bugleTone?: unknown };
     if (typeof preview.soundId !== 'string') return;
     const volume = typeof preview.volume === 'number' ? preview.volume : 0.8;
-    await player.play([preview.soundId], null, volume, loadCustomSound);
+    await player.play([preview.soundId], null, volume, loadCustomSound, undefined, undefined, {
+      tone: normalizeBugleTone(preview.bugleTone),
+      onSound: announceCall,
+    });
   }
 }
 
@@ -134,6 +145,13 @@ async function wakeWorker(): Promise<void> {
   } catch {
     // The badge alarm wakes the worker if this message is lost.
   }
+}
+
+/** Lets an open popup pulse the timer. Nobody listening is fine. */
+function announceCall(): void {
+  chrome.runtime.sendMessage({ type: 'CALL_PLAYED' } satisfies CallPlayedMessage).catch(() => {
+    // No popup is open.
+  });
 }
 
 function reportPlayback(id: string, status: PlaybackMessage['status']): void {

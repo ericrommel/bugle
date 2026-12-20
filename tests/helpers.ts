@@ -1,4 +1,4 @@
-import { createInitialState, defaultSounds, reduce } from '../src/core';
+import { SOUND_SETS, createInitialState, defaultSounds, reduce } from '../src/core';
 import type { AlertRule, AppState, PlayEffect, ReduceResult, TimerConfig } from '../src/core';
 
 export function testState(config: TimerConfig, patch?: (state: AppState) => void): AppState {
@@ -22,7 +22,7 @@ export function singleConfig(
     intervals: [{ id: 'only', name: 'Focus', durationMs }],
     transitionMs: 0,
     rules,
-    sounds: defaultSounds({ voiceEnabled: false }),
+    sounds: chimeSounds({ voiceEnabled: false }),
     ...extras,
   };
 }
@@ -69,4 +69,12 @@ export function rule(
     voiceEnabled: true,
     ...partial,
   };
+}
+
+/**
+ * The chime set. Timing tests were written against these sounds and pin them,
+ * so they keep testing timing rather than the default sound set.
+ */
+export function chimeSounds(overrides: Parameters<typeof defaultSounds>[0] = {}) {
+  return defaultSounds({ ...SOUND_SETS.chime.slots, ...overrides });
 }

@@ -72,8 +72,8 @@ export async function lastPlayback(
 ): Promise<{ id: string; status: string; at: number } | null> {
   const worker = await extensionWorker(context);
   return worker.evaluate(async () => {
-    const stored = await chrome.storage.local.get('splittimer-last-playback');
-    const value = stored['splittimer-last-playback'] as
+    const stored = await chrome.storage.local.get('bugle-last-playback');
+    const value = stored['bugle-last-playback'] as
       { id?: unknown; status?: unknown; at?: unknown } | undefined;
     if (!value || typeof value.id !== 'string' || typeof value.status !== 'string') return null;
     return { id: value.id, status: value.status, at: typeof value.at === 'number' ? value.at : 0 };

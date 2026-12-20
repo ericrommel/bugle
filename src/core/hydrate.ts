@@ -1,6 +1,10 @@
 import { clone } from './clone';
+import { normalizeArmyVariant } from './army-calls';
+import { normalizeSpeechLanguage } from './speech';
+import { presetOfVoice, type VoicePreset } from './voice-presets';
 import { normalizeKeepaliveSound, normalizeKeepaliveVolume } from './keepalive';
 import { createInitialState, defaultPreferences, mergeMissingBuiltins } from './presets';
+import { migrateToBugleCalls } from './sound-sets';
 import type {
   ActiveSession,
   AlertRule,
@@ -28,7 +32,15 @@ export function hydrate(raw: unknown): AppState {
     session: sanitizeSession(raw.session),
     prefs: sanitizePrefs(raw.prefs, base.prefs),
     customSounds: sanitizeSounds(raw.customSounds),
+    bugleCallsMigrated: true,
   };
+  if (raw.bugleCallsMigrated !== true) {
+    next.draft = migrateToBugleCalls(next.draft);
+    next.presets = next.presets.map((preset) => ({
+      ...preset,
+      config: migrateToBugleCalls(preset.config),
+    }));
+  }
   if (
     next.selectedPresetId &&
     !next.presets.some((preset) => preset.id === next.selectedPresetId)
@@ -229,10 +241,15 @@ function sanitizePrefs(value: unknown, fallback: Preferences): Preferences {
       value.speechLanguage === 'es' || value.speechLanguage === 'pt-BR'
         ? value.speechLanguage
         : 'en',
-    speechVoiceURI:
-      typeof value.speechVoiceURI === 'string' && value.speechVoiceURI.trim().length <= 300
-        ? value.speechVoiceURI.trim()
+    speechVoice: hydrateVoicePreset(value),
+    // A save from before the What's New screen has not seen the latest changes.
+    whatsNewSeen:
+      typeof value.whatsNewSeen === 'string' && value.whatsNewSeen.length <= 20
+        ? value.whatsNewSeen
         : '',
+    bugleTone: value.bugleTone === 'bright' ? 'bright' : 'gentle',
+    armyVariant: normalizeArmyVariant(value.armyVariant),
+    armyEndOfDay: value.armyEndOfDay === true,
   };
 }
 
@@ -263,4 +280,15 @@ function text(value: unknown, fallback: string): string {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object';
+}
+
+/**
+ * Woman or Man. Saves from before the presets kept one voice by name; that voice keeps its
+ * kind when it is on a preset list, and anything else starts as Woman.
+ */
+function hydrateVoicePreset(value: Record<string, unknown>): VoicePreset {
+  if (value.speechVoice === 'woman' || value.speechVoice === 'man') return value.speechVoice;
+  const language = normalizeSpeechLanguage(value.speechLanguage);
+  const saved = typeof value.speechVoiceURI === 'string' ? value.speechVoiceURI : '';
+  return (saved && presetOfVoice(saved, language)) || 'woman';
 }

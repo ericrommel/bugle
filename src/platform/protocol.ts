@@ -1,4 +1,5 @@
-import type { Action, AppState, KeepaliveSound, SpeechLanguage } from '../core';
+import type { VoicePreset } from '../core/voice-presets';
+import type { Action, AppState, BugleTone, KeepaliveSound, SpeechLanguage } from '../core';
 
 export interface ClientResponse {
   ok: boolean;
@@ -32,7 +33,8 @@ export interface PlayMessage {
   voice: string | null;
   volume: number;
   speechLanguage: SpeechLanguage;
-  speechVoiceURI: string;
+  speechVoice: VoicePreset;
+  bugleTone: BugleTone;
 }
 
 export interface PlaybackMessage {
@@ -53,6 +55,20 @@ export interface PreviewMessage {
   type: 'PREVIEW';
   soundId: string;
   volume: number;
+}
+
+/**
+ * Sent by the audio document when an alert sound starts, so an open popup can pulse
+ * the timer. The worker ignores it.
+ */
+export interface CallPlayedMessage {
+  type: 'CALL_PLAYED';
+}
+
+export function isCallPlayedMessage(value: unknown): value is CallPlayedMessage {
+  return Boolean(
+    value && typeof value === 'object' && 'type' in value && value.type === 'CALL_PLAYED',
+  );
 }
 
 const ACTION_TYPES = [
@@ -76,6 +92,7 @@ const ACTION_TYPES = [
   'CANCEL',
   'RESTART',
   'SKIP',
+  'SEEK',
 ] as const;
 
 export function isClientRequest(value: unknown): value is ClientRequest {
