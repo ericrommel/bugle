@@ -9,24 +9,30 @@ const CHOICES: Array<{ value: ThemePreference; label: string; icon: 'sun' | 'moo
 export function ThemeSwitch({
   theme,
   onChange,
+  name = 'theme',
+  showLabels = false,
 }: {
   theme: ThemePreference;
   onChange: (theme: ThemePreference) => void;
+  /** Radio group name; give each switch on a page its own. */
+  name?: string;
+  /** Show the words next to the icons, not only to screen readers. */
+  showLabels?: boolean;
 }) {
   return (
-    <fieldset class="theme-switch">
+    <fieldset class={showLabels ? 'theme-switch labelled' : 'theme-switch'}>
       <legend class="sr-only">Theme</legend>
       {CHOICES.map((choice) => (
         <label class="theme-choice" key={choice.value}>
           <input
             type="radio"
-            name="theme"
+            name={name}
             value={choice.value}
             checked={theme === choice.value}
             onChange={() => onChange(choice.value)}
           />
           <ThemeIcon name={choice.icon} />
-          <span class="sr-only">{choice.label}</span>
+          <span class={showLabels ? undefined : 'sr-only'}>{choice.label}</span>
         </label>
       ))}
     </fieldset>

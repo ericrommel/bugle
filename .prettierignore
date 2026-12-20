@@ -9,3 +9,6 @@ blob-report
 playwright/.cache
 package-lock.json
 *.zip
+
+# Approved Bugle synth, kept exactly as signed off
+src/audio/bugle-synth.js

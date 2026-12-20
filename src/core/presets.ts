@@ -1,7 +1,10 @@
+import { LATEST_CHANGES_VERSION } from './changelog';
 import { clone } from './clone';
 import { DEFAULT_KEEPALIVE_VOLUME } from './keepalive';
 import { createId } from './id';
 import { materializeEqual } from './intervals';
+import { ARMY_CALLS } from './army-calls';
+import { BUGLE_CALLS, SOUND_SETS, applySoundSet } from './sound-sets';
 import type {
   AlertRule,
   AppState,
@@ -19,26 +22,20 @@ export function defaultSounds(overrides: Partial<SoundSettings> = {}): SoundSett
     volume: 0.8,
     voiceEnabled: false,
     announceIntervalStart: true,
-    sessionStartSoundId: 'pop',
     sessionStartEnabled: true,
     sessionStartVoiceEnabled: true,
-    sessionPauseSoundId: 'soft',
     sessionPauseEnabled: false,
     sessionPauseVoiceEnabled: false,
-    sessionResumeSoundId: 'soft',
     sessionResumeEnabled: false,
     sessionResumeVoiceEnabled: false,
-    intervalStartSoundId: 'pop',
-    intervalStartEnabled: false,
-    intervalCompleteSoundId: 'bell',
     intervalCompleteEnabled: true,
     intervalCompleteVoiceEnabled: true,
-    sessionCompleteSoundId: 'success',
     sessionCompleteEnabled: true,
     sessionCompleteVoiceEnabled: true,
-    transitionSoundId: 'pop',
     transitionEnabled: true,
     transitionVoiceEnabled: false,
+    // New setups use the Bugle calls. The chime set stays one click away.
+    ...SOUND_SETS.bugle.slots,
     ...overrides,
   };
 }
@@ -52,7 +49,12 @@ export function defaultPreferences(): Preferences {
     keepaliveSound: 'silent',
     keepaliveVolume: DEFAULT_KEEPALIVE_VOLUME,
     speechLanguage: 'en',
-    speechVoiceURI: '',
+    speechVoice: 'woman',
+    // A new install has nothing to catch up on.
+    whatsNewSeen: LATEST_CHANGES_VERSION,
+    bugleTone: 'gentle',
+    armyVariant: 'auto',
+    armyEndOfDay: false,
   };
 }
 
@@ -170,7 +172,7 @@ export function createBuiltinPresets(): Preset[] {
       }),
       timeRule('presentation_1', 'absolute_remaining', 1 * minute, {
         scope: 'session',
-        soundId: 'alarm',
+        soundId: BUGLE_CALLS.lastMin,
       }),
     ],
     defaultSounds({ transitionEnabled: false }),
@@ -198,12 +200,12 @@ export function createBuiltinPresets(): Preset[] {
       timeRule('workout_work1_30', 'absolute_remaining', 30_000, {
         scope: 'interval',
         intervalId: 'workout_work1',
-        soundId: 'alarm',
+        soundId: BUGLE_CALLS.lastMin,
       }),
       timeRule('workout_work2_30', 'absolute_remaining', 30_000, {
         scope: 'interval',
         intervalId: 'workout_work2',
-        soundId: 'alarm',
+        soundId: BUGLE_CALLS.lastMin,
       }),
     ],
     sounds: defaultSounds({ voiceEnabled: true }),
@@ -228,7 +230,10 @@ export function createBuiltinPresets(): Preset[] {
       percentRule('children_p25', 25),
       percentRule('children_p10', 10),
       percentRule('children_p5', 5),
-      timeRule('children_60', 'absolute_remaining', minute, { scope: 'session', soundId: 'alarm' }),
+      timeRule('children_60', 'absolute_remaining', minute, {
+        scope: 'session',
+        soundId: BUGLE_CALLS.lastMin,
+      }),
       percentRule('children_p0', 0),
     ],
     defaultSounds({ voiceEnabled: true, volume: 0.9 }),
@@ -236,7 +241,7 @@ export function createBuiltinPresets(): Preset[] {
   );
   children.splitEnabled = false;
 
-  return [
+  const presets: Preset[] = [
     { id: 'preset_gaming', builtinId: 'gaming', name: 'Gaming session', config: gaming },
     { id: 'preset_study', builtinId: 'study', name: 'Study session', config: study },
     { id: 'preset_quick', builtinId: 'quick', name: 'Quick focus session', config: quick },
@@ -260,6 +265,8 @@ export function createBuiltinPresets(): Preset[] {
       config: children,
     },
   ];
+  // Every built-in uses Bugle calls throughout: events, checkpoints, and the last minute.
+  return presets.map((preset) => ({ ...preset, config: applySoundSet(preset.config, 'bugle') }));
 }
 
 export function createInitialState(): AppState {
@@ -275,6 +282,7 @@ export function createInitialState(): AppState {
     session: null,
     prefs: defaultPreferences(),
     customSounds: [],
+    bugleCallsMigrated: true,
   };
 }
 
@@ -335,6 +343,18 @@ export function soundCatalog(
     ['success', 'Success'],
     ['pop', 'Pop'],
     ['knock', 'Knock'],
+    [BUGLE_CALLS.start, 'Bugle call: Start'],
+    [BUGLE_CALLS.interval, 'Bugle call: Interval'],
+    [BUGLE_CALLS.break, 'Bugle call: Break'],
+    [BUGLE_CALLS.lastMin, 'Bugle call: Last minute'],
+    [BUGLE_CALLS.done, 'Bugle call: Done'],
+    [BUGLE_CALLS.skip, 'Bugle call: Skip'],
+    [BUGLE_CALLS.checkpoint, 'Bugle call: Checkpoint'],
+    [ARMY_CALLS.start, 'Army call: Start'],
+    [ARMY_CALLS.interval, 'Army call: Interval'],
+    [ARMY_CALLS.break, 'Army call: Break'],
+    [ARMY_CALLS.lastMin, 'Army call: Last minute'],
+    [ARMY_CALLS.done, 'Army call: Done'],
     ['none', 'Silent'],
   ] as const;
   return [

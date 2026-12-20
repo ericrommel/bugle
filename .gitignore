@@ -25,3 +25,7 @@ playwright/.cache/
 # Operating system
 .DS_Store
 Thumbs.db
+
+# Local working notes and private documents (never committed)
+temp/
+docs/*.pdf

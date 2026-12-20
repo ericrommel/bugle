@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import type { Plugin } from 'vite';
-import { defineConfig } from 'vitest/config';
+import { defineConfig } from 'vite';
 import istanbul from 'vite-plugin-istanbul';
 
 // Playwright cannot see the offscreen document. Forward its counters to the service worker.
@@ -53,7 +53,11 @@ function relayPlaywrightCoverage(): Plugin {
 // COVERAGE=1 instruments the Vite build for Playwright. Vitest coverage stays on its own provider.
 const instrumentForPlaywright = process.env.COVERAGE === '1';
 
+// The HTML entry pages live in pages/ so the repository root stays tidy.
+// Building with pages/ as the root keeps them at the top of dist (dist/popup.html).
 export default defineConfig({
+  root: resolve('pages'),
+  publicDir: resolve('public'),
   base: './',
   plugins: instrumentForPlaywright
     ? [
@@ -73,16 +77,15 @@ export default defineConfig({
     jsxImportSource: 'preact',
   },
   build: {
-    outDir: 'dist',
+    outDir: resolve('dist'),
     emptyOutDir: true,
     modulePreload: false,
     sourcemap: true,
     rollupOptions: {
       input: {
-        popup: resolve('popup.html'),
-        control: resolve('control.html'),
-        options: resolve('options.html'),
-        offscreen: resolve('offscreen.html'),
+        popup: resolve('pages/popup.html'),
+        options: resolve('pages/options.html'),
+        offscreen: resolve('pages/offscreen.html'),
         background: resolve('src/background/index.ts'),
       },
       output: {
@@ -90,18 +93,6 @@ export default defineConfig({
         chunkFileNames: 'chunks/[name]-[hash].js',
         assetFileNames: 'assets/[name]-[hash][extname]',
       },
-    },
-  },
-  test: {
-    environment: 'node',
-    include: ['tests/**/*.test.ts'],
-    coverage: {
-      provider: 'v8',
-      reporter: ['text-summary', 'json-summary'],
-      reportsDirectory: 'coverage',
-      include: ['src/**/*.ts', 'src/**/*.tsx'],
-      exclude: ['src/**/*.d.ts'],
-      all: true,
     },
   },
 });

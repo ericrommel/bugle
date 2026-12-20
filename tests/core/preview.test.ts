@@ -43,7 +43,7 @@ describe('test sound', () => {
 
     state.draft.sounds.masterEnabled = true;
     state.draft.sounds.voiceEnabled = false;
-    expect(testCue(state, 0).sounds).toEqual(['success']);
+    expect(testCue(state, 0).sounds).toEqual(['bugle-done']);
     expect(testCue(state, 0).voice).toBeNull();
 
     state.draft.sounds.masterEnabled = false;

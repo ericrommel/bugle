@@ -3,11 +3,17 @@ import { decodeShareCode, encodeShareCode, importedPresetName, sharePresetUrl } 
 import type { Preset } from '../core';
 
 /**
- * Share and import stay on the Presets tab.
+ * Share and import live on the Presets tab.
  * Copy uses the async clipboard from the click, and shows the same words when it fails.
  * Invoker commands need Chrome 135; this extension still supports Chrome 120, so the buttons use click.
  */
-export function PresetShareButtons({ preset }: { preset: Preset }) {
+/** Copy a preset's share code or link. Returns the actions and what to tell the person. */
+export function usePresetShare(preset: Preset): {
+  copyCode: () => Promise<void>;
+  copyLink: () => Promise<void>;
+  notice: string;
+  failedText: string;
+} {
   const [notice, setNotice] = useState('');
   const [failedText, setFailedText] = useState('');
   const clearTimer = useRef(0);
@@ -46,7 +52,7 @@ export function PresetShareButtons({ preset }: { preset: Preset }) {
   async function copyCode(): Promise<void> {
     try {
       const code = await encodeShareCode({ name: preset.name, config: preset.config });
-      await copyText(code, 'Copied!');
+      await copyText(code, 'Share code copied');
     } catch {
       setFailedText('');
       show('Copy failed');
@@ -57,30 +63,36 @@ export function PresetShareButtons({ preset }: { preset: Preset }) {
     try {
       const code = await encodeShareCode({ name: preset.name, config: preset.config });
       const link = sharePresetUrl(chrome.runtime.getURL('options.html'), code);
-      await copyText(link, 'Copied!');
+      await copyText(link, 'Link copied');
     } catch {
       setFailedText('');
       show('Copy failed');
     }
   }
 
+  return { copyCode, copyLink, notice, failedText };
+}
+
+/** The copy result for one preset, and the text to copy by hand when the clipboard fails. */
+export function ShareNotice({
+  presetId,
+  notice,
+  failedText,
+}: {
+  presetId: string;
+  notice: string;
+  failedText: string;
+}) {
   return (
     <>
-      <div class="row">
-        <button type="button" onClick={() => void copyCode()}>
-          Share {preset.name}
-        </button>
-        <button type="button" onClick={() => void copyLink()}>
-          Copy link for {preset.name}
-        </button>
-      </div>
-      <p class="hint" role="status" data-empty={notice ? undefined : ''}>
+      <p class="hint share-status" role="status" data-empty={notice ? undefined : ''}>
         {notice}
       </p>
       {failedText ? (
-        <label class="choice">
-          Copy this for {preset.name}
+        <label class="choice share-fallback" for={`share-copy-${presetId}`}>
+          Copy this code
           <input
+            id={`share-copy-${presetId}`}
             type="text"
             readOnly
             value={failedText}
@@ -173,7 +185,6 @@ export function PresetImport({
 
   return (
     <>
-      <h2>Import a preset</h2>
       <label class="choice" for="import-preset">
         Share code or link
         <input
@@ -194,8 +205,7 @@ export function PresetImport({
         />
       </label>
       <p class="hint" id="import-hint">
-        Paste a BUGLE1 code, or a link that contains one. Preview it, then save it on this device.
-        Custom audio files are left out and become built-in sounds. Nothing is uploaded.
+        Paste a BUGLE1 code or a link. Custom audio becomes a built-in sound. Nothing is uploaded.
       </p>
       {invalid ? (
         <div class="alert" id="import-error" role="alert" key={errors.join('|')}>
@@ -211,7 +221,7 @@ export function PresetImport({
       </p>
       <div class="row">
         <button type="button" onClick={() => void runPreview()}>
-          Preview import
+          Check code
         </button>
         <button
           type="button"
@@ -219,7 +229,7 @@ export function PresetImport({
           aria-describedby={wire === null ? 'import-hint' : undefined}
           onClick={() => void save()}
         >
-          Save imported preset
+          Add preset
         </button>
       </div>
     </>

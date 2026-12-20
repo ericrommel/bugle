@@ -1,14 +1,18 @@
 import { occurrencesForSegment } from './alerts';
+import { normalizeArmyVariant } from './army-calls';
 import { clone } from './clone';
 import { describeBadge, nextDeadlineAt, segmentDurationMs, segmentElapsedMs } from './display';
 import { createId } from './id';
 import { snapshotConfig, totalWorkMs } from './intervals';
+import { formatClock } from './time';
 import { normalizeKeepaliveSound, normalizeKeepaliveVolume } from './keepalive';
 import { LIMITS } from './limits';
 import { createBuiltinPresets, findPreset, freshConfig } from './presets';
 import { importSharePayload, importedPresetName } from './share';
 import { chooseRecoveredGroup, freshenAudibleGroup } from './recovery';
-import { normalizeSpeechLanguage, normalizeVoiceURI } from './speech';
+import { isCall, skipSounds } from './sound-sets';
+import { normalizeSpeechLanguage } from './speech';
+import { normalizeVoicePreset } from './voice-presets';
 import type {
   Action,
   ActiveSession,
@@ -198,6 +202,8 @@ export function reduce(input: AppState, action: Action, now: number): ReduceResu
     }
     case 'SKIP':
       return done(skipSession(state, now));
+    case 'SEEK':
+      return done(seekSession(state, action.workMs, now));
     default:
       return fail(state, 'Unknown action.');
   }
@@ -335,7 +341,7 @@ function skipSession(state: AppState, now: number): Step {
       (item) => item.kind === 'interval-start',
     );
     markFired(session, starting);
-    const effect = playbackFromItems(starting, state);
+    const effect = asSkip(playbackFromItems(starting, state));
     if (effect) logGroup(session, { fireWall: now, items: starting }, audible(effect));
     return {
       state,
@@ -387,13 +393,74 @@ function skipSession(state: AppState, now: number): Step {
       session.phase = 'running';
     }
   }
-  const effect = playbackFromItems(ending, state);
+  // Skipping the last part ends the session and keeps the `done` call.
+  const played = playbackFromItems(ending, state);
+  const effect = isLast ? played : asSkip(played);
   logGroup(session, { fireWall: now, items: ending }, audible(effect));
   return {
     state,
     effects: retarget(audibleOrSilence(effect), state, now),
     error: null,
   };
+}
+
+/** How close to the end a seek may land, so the session never ends by being dragged. */
+export const SEEK_END_GAP_MS = 1_000;
+
+/**
+ * Moves a running or paused session to `workMs` of work time, by dragging or arrow keys on
+ * the progress bar. Nothing plays. Every alert at or before the new position counts as
+ * handled; every alert after it is armed again, so moving back replays what lies ahead.
+ * A seek always lands inside an interval, never in a break.
+ */
+function seekSession(state: AppState, workMs: number, now: number): Step {
+  const session = state.session;
+  if (!session) return failStep(state, 'There is no session to move.');
+  if (session.phase === 'completed') return failStep(state, 'The session is already finished.');
+  if (typeof workMs !== 'number' || !Number.isFinite(workMs)) return plain(state, now);
+  const intervals = session.config.intervals;
+  const total = totalWorkMs(intervals);
+  const target = Math.round(Math.max(0, Math.min(workMs, total - SEEK_END_GAP_MS)));
+
+  let index = 0;
+  let before = 0;
+  while (index < intervals.length - 1 && before + (intervals[index]?.durationMs ?? 0) <= target) {
+    before += intervals[index]?.durationMs ?? 0;
+    index += 1;
+  }
+  const offset = Math.min(target - before, intervals[index]?.durationMs ?? 0);
+
+  const fired: string[] = [];
+  const add = (items: Occurrence[]) => {
+    for (const item of items) if (!fired.includes(item.key)) fired.push(item.key);
+  };
+  const at = (intervalIndex: number, segmentKind: ActiveSession['segmentKind']) =>
+    occurrencesForSegment({ ...session, intervalIndex, segmentKind }, state.prefs);
+  for (let past = 0; past < index; past += 1) {
+    add(at(past, 'interval'));
+    if (session.config.transitionMs > 0) add(at(past, 'transition'));
+  }
+  add(at(index, 'interval').filter((item) => item.atMs <= offset));
+
+  session.fired = fired;
+  session.intervalIndex = index;
+  session.segmentKind = 'interval';
+  session.elapsedMs = offset;
+  session.completedWorkMs = before;
+  if (session.phase === 'paused') {
+    session.runningSince = null;
+  } else {
+    session.phase = 'running';
+    session.runningSince = now;
+  }
+  pushLog(session, now, `Moved to ${formatClock(total - target)} left.`, false);
+  return plain(state, now);
+}
+
+/** A manual skip plays the `skip` call instead of the scheduled interval or break call. */
+function asSkip(effect: PlayEffect | null): PlayEffect | null {
+  if (!effect) return effect;
+  return { ...effect, sounds: skipSounds(effect.sounds) };
 }
 
 interface Step {
@@ -545,15 +612,21 @@ function chooseSounds(items: Occurrence[]): string[] {
     .filter((item) => item.kind === 'rule' && item.soundEnabled)
     .sort((a, b) => a.urgency - b.urgency);
 
+  // A break gets one clear call. The interval call is for a new work interval, so it
+  // waits for the end of the break instead of ringing right before the break call.
+  const breakCall = transition != null && transition.soundEnabled && isCall(transition.soundId);
+
   if (sessionDone) push(sessionDone.soundId, sessionDone.soundEnabled);
-  else if (intervalDone) push(intervalDone.soundId, intervalDone.soundEnabled);
+  else if (intervalDone && breakCall && isCall(intervalDone.soundId)) {
+    // The break call below covers this moment.
+  } else if (intervalDone) push(intervalDone.soundId, intervalDone.soundEnabled);
   else if (sessionStart) push(sessionStart.soundId, sessionStart.soundEnabled);
   else if (sessionPause) push(sessionPause.soundId, sessionPause.soundEnabled);
   else if (sessionResume) push(sessionResume.soundId, sessionResume.soundEnabled);
   else if (intervalStart) push(intervalStart.soundId, intervalStart.soundEnabled);
   else if (rules[0]) push(rules[0].soundId, true);
 
-  if (sounds.length === 0) {
+  if (sounds.length === 0 && !breakCall) {
     const fallback = items.find(
       (item) => item.kind === 'rule' && item.soundEnabled && item.soundId,
     );
@@ -712,7 +785,11 @@ function sanitizePrefs(prefs: Preferences): Preferences {
     keepaliveSound: normalizeKeepaliveSound(prefs.keepaliveSound),
     keepaliveVolume: normalizeKeepaliveVolume(prefs.keepaliveVolume),
     speechLanguage: normalizeSpeechLanguage(prefs.speechLanguage),
-    speechVoiceURI: normalizeVoiceURI(prefs.speechVoiceURI),
+    speechVoice: normalizeVoicePreset(prefs.speechVoice),
+    whatsNewSeen: typeof prefs.whatsNewSeen === 'string' ? prefs.whatsNewSeen.slice(0, 20) : '',
+    bugleTone: prefs.bugleTone === 'bright' ? 'bright' : 'gentle',
+    armyVariant: normalizeArmyVariant(prefs.armyVariant),
+    armyEndOfDay: prefs.armyEndOfDay === true,
   };
 }
 

@@ -21,7 +21,7 @@ function pending(overrides: Partial<PendingPlayback> = {}): PendingPlayback {
       voice: '5 minutes remaining.',
       volume: 0.8,
       speechLanguage: 'en',
-      speechVoiceURI: '',
+      speechVoice: 'woman',
       now: 1_000,
     }),
     ...overrides,
@@ -128,7 +128,7 @@ describe('playback acknowledgements', () => {
       voice: 'Hola',
       volume: 2,
       speechLanguage: 'es',
-      speechVoiceURI: '  es-voice  ',
+      speechVoice: 'man',
       attempts: 1,
       accepted: true,
       createdAt: 50,
@@ -139,7 +139,7 @@ describe('playback acknowledgements', () => {
       sounds: ['bell'],
       volume: 1,
       speechLanguage: 'es',
-      speechVoiceURI: 'es-voice',
+      speechVoice: 'man',
       accepted: true,
     });
     expect(readPending(null)).toBeNull();

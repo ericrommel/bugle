@@ -1,5 +1,6 @@
 try {
-  var stored = localStorage.getItem('splittimer-theme');
+  // 'splittimer-theme' is the key used before the project was called Bugle.
+  var stored = localStorage.getItem('bugle-theme') || localStorage.getItem('splittimer-theme');
   if (stored === 'light' || stored === 'dark') {
     document.documentElement.dataset.theme = stored;
   }

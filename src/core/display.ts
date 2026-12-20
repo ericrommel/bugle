@@ -99,43 +99,131 @@ export function projectSession(state: AppState, now: number): DisplayModel {
   };
 }
 
-export function describeBadge(
-  state: AppState,
-  now: number,
-): { text: string; title: string; color: string } {
+/** Badge colors from the Bugle palette. The badge text is always dark. */
+export const BADGE_COLORS = {
+  brass: '#D9A441',
+  copper: '#B8643A',
+  teal: '#3FB8A5',
+  muted: '#9AA3AE',
+  text: '#131518',
+} as const;
+
+export interface BadgeModel {
+  /** Whole minutes left, rounded up. Empty when idle. */
+  text: string;
+  /** Hover text on the toolbar icon. */
+  title: string;
+  color: string;
+  textColor: string;
+  /** Title without the clock. A change here updates the title right away. */
+  status: string;
+}
+
+export function describeBadge(state: AppState, now: number): BadgeModel {
   const display = projectSession(state, now);
+  const base = { textColor: BADGE_COLORS.text };
   if (display.phase === 'idle') {
-    return { text: '', title: 'Bugle', color: '#0F766E' };
+    return {
+      ...base,
+      text: '',
+      title: 'Bugle · Ready',
+      color: BADGE_COLORS.brass,
+      status: 'ready',
+    };
   }
   if (display.phase === 'completed') {
     if (badgeClearAt(state, now) == null) {
-      return { text: '', title: 'Bugle', color: '#0F766E' };
+      return {
+        ...base,
+        text: '',
+        title: 'Bugle · Ready',
+        color: BADGE_COLORS.brass,
+        status: 'ready',
+      };
     }
     const skipped = state.session?.endReason === 'skipped';
     return {
+      ...base,
       text: 'Done',
-      title: skipped ? 'Session skipped' : 'Session completed',
-      color: '#166534',
+      title: skipped ? 'Bugle · Session skipped' : 'Bugle · Session done',
+      color: BADGE_COLORS.brass,
+      status: skipped ? 'skipped' : 'done',
     };
   }
+  const left = formatClock(display.primaryRemainingMs);
+  const minutes = badgeMinutes(display.primaryRemainingMs);
   if (display.phase === 'paused') {
     return {
-      text: 'Hold',
-      title: `Paused, ${formatClock(display.primaryRemainingMs)} remaining`,
-      color: '#9A3412',
+      ...base,
+      text: minutes,
+      title: 'Bugle · Paused',
+      color: BADGE_COLORS.muted,
+      status: 'paused',
     };
   }
+  const finalMinute = display.primaryRemainingMs <= 60_000;
   if (display.phase === 'transitioning') {
     return {
-      text: formatBadgeSafe(display.primaryRemainingMs),
-      title: `Between intervals, next in ${formatClock(display.primaryRemainingMs)}`,
-      color: '#5B21B6',
+      ...base,
+      text: minutes,
+      title: `Bugle · ${left} left · Break`,
+      color: BADGE_COLORS.teal,
+      status: 'break',
     };
   }
   return {
-    text: formatBadgeSafe(display.primaryRemainingMs),
-    title: `${formatClock(display.primaryRemainingMs)} remaining · ${display.intervalName}`,
-    color: '#0F766E',
+    ...base,
+    text: minutes,
+    title: `Bugle · ${left} left · Running`,
+    color: finalMinute ? BADGE_COLORS.copper : BADGE_COLORS.brass,
+    status: finalMinute ? 'running-final' : 'running',
+  };
+}
+
+/** Minutes left for the badge, rounded up so "1" covers the final minute. */
+export function badgeMinutes(ms: number): string {
+  return String(Math.max(0, Math.ceil(ms / 60_000)));
+}
+
+/** How long until the badge text next changes. Wakes the worker no more than needed. */
+export function badgeChangeInMs(state: AppState, now: number): number {
+  const display = projectSession(state, now);
+  const remaining = display.primaryRemainingMs;
+  if (remaining <= 0) return 60_000;
+  const toNextMinute = remaining % 60_000 || 60_000;
+  // Wake just after the minute flips, and once more as the final minute starts.
+  return Math.max(1_000, toNextMinute + 50);
+}
+
+export interface AppliedBadge {
+  text: string;
+  color: string;
+  textColor: string;
+  title: string;
+  status: string;
+  titleAt: number;
+}
+
+/** Tooltip updates at most about once a minute, unless the state itself changes. */
+export const BADGE_TITLE_MS = 60_000;
+
+/**
+ * Which Chrome badge calls are needed to go from what is shown to the new badge.
+ * Text and colors change when they differ. The title follows state changes at once
+ * and otherwise refreshes about once a minute, not every second.
+ */
+export function badgeWrites(
+  previous: AppliedBadge | null,
+  next: BadgeModel,
+  now: number,
+): { text: boolean; colors: boolean; title: boolean } {
+  if (!previous) return { text: true, colors: true, title: true };
+  return {
+    text: previous.text !== next.text,
+    colors: previous.color !== next.color || previous.textColor !== next.textColor,
+    title:
+      previous.status !== next.status ||
+      (previous.title !== next.title && now - previous.titleAt >= BADGE_TITLE_MS),
   };
 }
 
@@ -192,16 +280,6 @@ function statusFor(phase: Phase): string {
     case 'completed':
       return 'Completed';
   }
-}
-
-function formatBadgeSafe(ms: number): string {
-  const total = ms <= 0 ? 0 : Math.ceil(ms / 1000);
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  const seconds = total % 60;
-  if (hours >= 1) return `${hours}h`;
-  if (minutes >= 10) return `${minutes}m`;
-  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
 }
 
 function clamp01(value: number): number {

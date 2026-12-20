@@ -1,5 +1,6 @@
-import { normalizeSpeechLanguage, normalizeVoiceURI } from '../core/speech';
-import type { SpeechLanguage } from '../core/types';
+import { normalizeSpeechLanguage } from '../core/speech';
+import { normalizeVoicePreset, type VoicePreset } from '../core/voice-presets';
+import type { BugleTone, SpeechLanguage } from '../core/types';
 
 /** How many times a request may be handed to the audio document. */
 export const MAX_PLAYBACK_ATTEMPTS = 3;
@@ -15,7 +16,9 @@ export interface PendingPlayback {
   voice: string | null;
   volume: number;
   speechLanguage: SpeechLanguage;
-  speechVoiceURI: string;
+  speechVoice: VoicePreset;
+  /** Tone for any Bugle call in `sounds`. */
+  bugleTone: BugleTone;
   attempts: number;
   /** True once the audio document has started the request. A retry could play twice. */
   accepted: boolean;
@@ -37,7 +40,8 @@ export function createPending(input: {
   voice: string | null;
   volume: number;
   speechLanguage: SpeechLanguage;
-  speechVoiceURI: string;
+  speechVoice: VoicePreset;
+  bugleTone?: BugleTone;
   now: number;
 }): PendingPlayback {
   return {
@@ -47,7 +51,8 @@ export function createPending(input: {
     voice: input.voice,
     volume: input.volume,
     speechLanguage: input.speechLanguage,
-    speechVoiceURI: input.speechVoiceURI,
+    speechVoice: normalizeVoicePreset(input.speechVoice),
+    bugleTone: normalizeBugleTone(input.bugleTone),
     attempts: 0,
     accepted: false,
     createdAt: input.now,
@@ -129,7 +134,8 @@ export function readPending(value: unknown): PendingPlayback | null {
     voice: typeof item.voice === 'string' ? item.voice : null,
     volume: Math.min(1, Math.max(0, item.volume)),
     speechLanguage: normalizeSpeechLanguage(item.speechLanguage),
-    speechVoiceURI: normalizeVoiceURI(item.speechVoiceURI),
+    speechVoice: normalizeVoicePreset(item.speechVoice),
+    bugleTone: normalizeBugleTone(item.bugleTone),
     attempts: item.attempts,
     accepted: item.accepted === true,
     createdAt: item.createdAt,
@@ -146,4 +152,8 @@ function failPending(pending: PendingPlayback, now: number): PlaybackDecision {
 
 function canRetry(pending: PendingPlayback, now: number): boolean {
   return pending.attempts < MAX_PLAYBACK_ATTEMPTS && now - pending.createdAt <= PLAYBACK_STALE_MS;
+}
+
+export function normalizeBugleTone(value: unknown): BugleTone {
+  return value === 'bright' ? 'bright' : 'gentle';
 }

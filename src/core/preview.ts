@@ -10,7 +10,7 @@ export interface TestCue {
 }
 
 /**
- * What Test sound should play.
+ * What the Preview button (popup) and the background test should play.
  * The chime follows the sound switches. Speech follows the voice switch.
  * A running, paused, or between-intervals session is described out loud.
  * Anything else says that no session is active.

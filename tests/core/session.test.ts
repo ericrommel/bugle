@@ -229,7 +229,8 @@ describe('session start announcement', () => {
     delete stored.draft.sounds.sessionPauseVoiceEnabled;
     delete stored.draft.sounds.sessionStartVoiceEnabled;
     const restored = hydrate(stored);
-    expect(restored.draft.sounds.sessionStartSoundId).toBe('pop');
+    // A save without this setting gets today's default: the Bugle start call.
+    expect(restored.draft.sounds.sessionStartSoundId).toBe('bugle-start');
     expect(restored.draft.sounds.sessionStartEnabled).toBe(true);
     expect(restored.draft.sounds.sessionStartVoiceEnabled).toBe(true);
     expect(restored.draft.sounds.sessionPauseEnabled).toBe(false);

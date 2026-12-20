@@ -17,9 +17,9 @@ Bugle stores:
 
 Timer data and the playback note are stored by Chrome for this extension only, on this device. The extension does not use `chrome.storage.sync`, so the data is not copied to a Google account by Bugle.
 
-A light or dark appearance is also copied into the extension page's own storage, under the key `splittimer-theme`, so the screen can match before the timer data loads. That copy stays on this device. Choosing the system appearance removes it.
+A light or dark appearance is also copied into the extension page's own storage, under the key `bugle-theme`, so the screen can match before the timer data loads. That copy stays on this device. Choosing the system appearance removes it.
 
-Spoken alerts use a voice installed on the computer. You can choose English, Spanish, or Brazilian Portuguese, and a voice from that computer. The words are generated locally. They are not sent to a speech service. If no matching voice is available, Bugle plays the alert sound without speech.
+Spoken alerts use a voice installed on the computer. You can choose English, Spanish, or Brazilian Portuguese, and a woman's or a man's voice from that computer. The words are generated locally. They are not sent to a speech service, and online voices are never used. If no matching voice is available, Bugle plays the alert sound without speech.
 
 Brown noise and pink noise, when you choose them in Precise mode, are generated in the extension while the timer runs. They are not downloaded and they are not saved as audio files.
 

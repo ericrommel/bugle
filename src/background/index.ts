@@ -1,17 +1,23 @@
 import {
+  badgeChangeInMs,
   badgeClearAt,
+  badgeWrites,
   describeBadge,
   hydrate,
   reduce,
+  resolveCallSounds,
   stableStringify,
   testCue,
   type Action,
+  type AppliedBadge,
   type AppState,
+  type BadgeModel,
   type Effect,
   type PlayEffect,
 } from '../core';
 import { DEFAULT_KEEPALIVE_VOLUME } from '../core/keepalive';
-import { normalizeSpeechLanguage, normalizeVoiceURI } from '../core/speech';
+import { normalizeSpeechLanguage } from '../core/speech';
+import { normalizeVoicePreset } from '../core/voice-presets';
 import {
   PLAYBACK_RETRY_MS,
   createPending,
@@ -41,12 +47,14 @@ import {
   DEADLINE_ALARM,
   IMMEDIATE_DEADLINE_LIMIT,
   LAST_PLAYBACK_KEY,
+  LEGACY_ALARMS,
   PLAYBACK_ALARM,
   PLAYBACK_KEY,
   STORAGE_KEY,
   WATCHDOG_ALARM,
   advanceBurst,
   alarmWhen,
+  legacyStorageMove,
 } from '../platform/schedule';
 
 /**
@@ -234,7 +242,7 @@ async function applyEffects(effects: Effect[], state: AppState): Promise<void> {
   const arm = lastOf(effects, 'arm');
   if (arm) await armScheduler(arm, played);
   const badge = lastOf(effects, 'badge');
-  if (badge) await applyBadge(badge.text, badge.title, badge.color);
+  if (badge) await applyBadge(badge);
 }
 
 async function silencePlayback(): Promise<void> {
@@ -258,11 +266,12 @@ async function playEffect(effect: PlayEffect, state: AppState): Promise<void> {
   const pending = createPending({
     id: newPlaybackId(),
     sessionId: state.session?.id ?? null,
-    sounds: effect.sounds,
+    sounds: resolveCallSounds(effect.sounds, state.prefs),
     voice: effect.voice,
     volume: effect.volume,
     speechLanguage: normalizeSpeechLanguage(state.prefs.speechLanguage),
-    speechVoiceURI: normalizeVoiceURI(state.prefs.speechVoiceURI),
+    speechVoice: normalizeVoicePreset(state.prefs.speechVoice),
+    bugleTone: state.prefs.bugleTone,
     now: Date.now(),
   });
   await deliver(pending);
@@ -347,7 +356,8 @@ function toPlayMessage(pending: PendingPlayback): PlayMessage {
     voice: pending.voice,
     volume: pending.volume,
     speechLanguage: pending.speechLanguage,
-    speechVoiceURI: pending.speechVoiceURI,
+    speechVoice: pending.speechVoice,
+    bugleTone: pending.bugleTone,
   };
 }
 
@@ -429,7 +439,9 @@ async function syncBadgeTick(state: AppState): Promise<void> {
       await chrome.alarms.clear(BADGE_TICK_ALARM);
       return;
     }
-    await chrome.alarms.create(BADGE_TICK_ALARM, { when: Date.now() + 1000 });
+    // The badge shows whole minutes, so the worker only needs to wake when one flips.
+    const now = Date.now();
+    await chrome.alarms.create(BADGE_TICK_ALARM, { when: now + badgeChangeInMs(state, now) });
   } catch (error) {
     await noteFailure(error);
   }
@@ -439,8 +451,7 @@ async function refreshRunningBadge(): Promise<void> {
   let state: AppState | null = null;
   try {
     state = await loadState();
-    const badge = describeBadge(state, Date.now());
-    await applyBadge(badge.text, badge.title, badge.color);
+    await applyBadge(describeBadge(state, Date.now()));
   } catch (error) {
     await noteFailure(error);
   }
@@ -449,8 +460,7 @@ async function refreshRunningBadge(): Promise<void> {
 
 async function clearFinishedBadge(): Promise<void> {
   const state = await loadState();
-  const badge = describeBadge(state, Date.now());
-  await applyBadge(badge.text, badge.title, badge.color);
+  await applyBadge(describeBadge(state, Date.now()));
   await syncBadgeAlarm(state);
 }
 
@@ -563,26 +573,42 @@ async function waitForPort(timeoutMs = 2000): Promise<chrome.runtime.Port | null
 async function refreshBadge(): Promise<void> {
   try {
     const state = await loadState();
-    const badge = describeBadge(state, Date.now());
-    await applyBadge(badge.text, badge.title, badge.color);
+    await applyBadge(describeBadge(state, Date.now()));
   } catch (error) {
     await noteFailure(error);
   }
 }
 
-async function applyBadge(text: string, title: string, color: string): Promise<void> {
+/** What the toolbar shows now. Lost when the worker stops, and then written again in full. */
+let appliedBadge: AppliedBadge | null = null;
+
+async function applyBadge(badge: BadgeModel): Promise<void> {
+  const now = Date.now();
+  const writes = badgeWrites(appliedBadge, badge, now);
   try {
-    await chrome.action.setBadgeText({ text });
-    await chrome.action.setTitle({ title });
-    if (text) await chrome.action.setBadgeBackgroundColor({ color });
+    if (writes.text) await chrome.action.setBadgeText({ text: badge.text });
+    if (writes.colors && badge.text) {
+      await chrome.action.setBadgeBackgroundColor({ color: badge.color });
+      await chrome.action.setBadgeTextColor({ color: badge.textColor });
+    }
+    if (writes.title) await chrome.action.setTitle({ title: badge.title });
+    appliedBadge = {
+      text: badge.text,
+      color: writes.colors && !badge.text ? (appliedBadge?.color ?? '') : badge.color,
+      textColor: badge.textColor,
+      title: writes.title ? badge.title : (appliedBadge?.title ?? badge.title),
+      status: writes.title ? badge.status : (appliedBadge?.status ?? badge.status),
+      titleAt: writes.title ? now : (appliedBadge?.titleAt ?? now),
+    };
   } catch (error) {
+    appliedBadge = null;
     await noteFailure(error);
   }
 }
 
 async function notify(title: string, message: string): Promise<void> {
   try {
-    const id = `splittimer-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const id = `bugle-${Date.now()}-${Math.random().toString(16).slice(2)}`;
     await chrome.notifications.create(id, {
       type: 'basic',
       iconUrl: chrome.runtime.getURL('icons/icon-128.png'),
@@ -594,7 +620,24 @@ async function notify(title: string, message: string): Promise<void> {
   }
 }
 
+let migration: Promise<void> | null = null;
+
+/** Moves data saved under the project's old name. Runs once per worker start. */
+async function migrateLegacyStorage(): Promise<void> {
+  try {
+    const stored = await chrome.storage.local.get(null);
+    const move = legacyStorageMove(stored);
+    if (Object.keys(move.set).length > 0) await chrome.storage.local.set(move.set);
+    if (move.remove.length > 0) await chrome.storage.local.remove(move.remove);
+    for (const name of LEGACY_ALARMS) await chrome.alarms.clear(name);
+  } catch (error) {
+    migration = null;
+    await noteFailure(error);
+  }
+}
+
 async function loadState(): Promise<AppState> {
+  await (migration ??= migrateLegacyStorage());
   const stored = await chrome.storage.local.get(STORAGE_KEY);
   return hydrate(stored[STORAGE_KEY]);
 }
